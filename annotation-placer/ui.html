@@ -1,0 +1,130 @@
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; font: 12px/16px Inter, system-ui, sans-serif; color: var(--figma-color-text); background: var(--figma-color-bg); }
+  h1 { font-size: 13px; line-height: 20px; margin: 0 0 4px; }
+  p.hint { margin: 0 0 12px; color: var(--figma-color-text-secondary); }
+  fieldset { border: 0; padding: 0; margin: 0 0 12px; }
+  legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+  .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .kinds label { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 6px; border-radius: 6px; cursor: pointer; }
+  .kinds label:hover { background: var(--figma-color-bg-hover); }
+  .swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .row label { min-width: 72px; }
+  select, input[type="text"] { flex: 1; min-height: 28px; padding: 4px 8px; font: inherit; color: inherit; background: var(--figma-color-bg); border: 1px solid var(--figma-color-border-strong); border-radius: 6px; }
+  .check { display: flex; align-items: center; gap: 8px; min-height: 28px; margin-bottom: 8px; cursor: pointer; }
+  button { min-height: 32px; padding: 0 12px; font: inherit; font-weight: 500; border-radius: 6px; border: 1px solid var(--figma-color-border-strong); background: var(--figma-color-bg); color: var(--figma-color-text); cursor: pointer; }
+  button.primary { width: 100%; background: var(--figma-color-bg-brand); color: var(--figma-color-text-onbrand); border-color: transparent; }
+  button:hover { background: var(--figma-color-bg-hover); }
+  button.primary:hover { background: var(--figma-color-bg-brand-hover); }
+  button[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--figma-color-border-brand-strong); outline-offset: 2px; }
+  .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; }
+  .tools .wide { grid-column: span 2; }
+  #status { margin-top: 12px; min-height: 32px; padding: 8px; border-radius: 6px; background: var(--figma-color-bg-secondary); color: var(--figma-color-text-secondary); }
+  #status.error { color: var(--figma-color-text-danger); }
+  .hidden { display: none; }
+  hr { border: 0; border-top: 1px solid var(--figma-color-border); margin: 14px 0 10px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+
+<main>
+  <h1>A11y Annotation Placer</h1>
+  <p class="hint" id="kitHint">Select layers, choose a kind, then place.</p>
+
+  <fieldset>
+    <legend>Annotation kind</legend>
+    <div class="kinds" id="kinds">
+      <label><input type="radio" name="kind" value="focus" checked><span class="swatch" style="background:#a21caf"></span>Focus stop</label>
+      <label><input type="radio" name="kind" value="skip"><span class="swatch" style="background:#a21caf"></span>Skip link</label>
+      <label><input type="radio" name="kind" value="trap"><span class="swatch" style="background:#a21caf"></span>Focus trap</label>
+      <label><input type="radio" name="kind" value="nrs"><span class="swatch" style="background:#1d4ed8"></span>Name/role/state</label>
+      <label><input type="radio" name="kind" value="heading"><span class="swatch" style="background:#0f766e"></span>Heading</label>
+      <label><input type="radio" name="kind" value="landmark"><span class="swatch" style="background:#0f766e"></span>Landmark</label>
+      <label><input type="radio" name="kind" value="image"><span class="swatch" style="background:#c2410c"></span>Image / alt</label>
+      <label><input type="radio" name="kind" value="live"><span class="swatch" style="background:#15803d"></span>Live region</label>
+      <label><input type="radio" name="kind" value="motion"><span class="swatch" style="background:#92400e"></span>Motion</label>
+    </div>
+  </fieldset>
+
+  <div class="row hidden" id="headingRow">
+    <label for="level">Level</label>
+    <select id="level"><option>H1</option><option selected>H2</option><option>H3</option><option>H4</option><option>H5</option><option>H6</option></select>
+  </div>
+  <div class="hidden" id="landmarkRows">
+    <div class="row">
+      <label for="landmark">Element</label>
+      <select id="landmark"><option>&lt;header&gt;</option><option>&lt;nav&gt;</option><option selected>&lt;main&gt;</option><option>&lt;aside&gt;</option><option>&lt;footer&gt;</option><option>&lt;section&gt;</option><option>&lt;form&gt;</option><option>&lt;search&gt;</option><option>role="dialog"</option></select>
+    </div>
+    <div class="row">
+      <label for="landmarkName">Name</label>
+      <input type="text" id="landmarkName" placeholder="Only if 2+ of this type" aria-describedby="nameHelp">
+    </div>
+    <p class="hint" id="nameHelp">Name a landmark only when there are two of the same type, such as two navs.</p>
+  </div>
+
+  <fieldset>
+    <legend>Numbering order</legend>
+    <label class="check"><input type="radio" name="order" value="reading" checked>Reading order (top to bottom, left to right)</label>
+    <label class="check"><input type="radio" name="order" value="selection">The order I selected layers</label>
+  </fieldset>
+
+  <label class="check"><input type="checkbox" id="withCard" checked>Add a spec card beside the frame</label>
+
+  <button class="primary" id="place" aria-describedby="selCount">Place on selection</button>
+  <p class="hint" id="selCount" style="margin-top:6px">Nothing selected</p>
+
+  <hr>
+  <div class="tools" role="group" aria-label="Maintenance">
+    <button id="renumber">Renumber focus</button>
+    <button id="refresh">Follow layers</button>
+    <button id="clearSel">Remove selected</button>
+    <button id="clearAll">Remove all on page</button>
+  </div>
+
+  <div id="status" role="status" aria-live="polite"></div>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const kind = () => document.querySelector('input[name="kind"]:checked').value;
+  const order = () => document.querySelector('input[name="order"]:checked').value;
+  let count = 0, confirmClear = false;
+
+  function syncKind() {
+    const k = kind();
+    $('headingRow').classList.toggle('hidden', k !== 'heading');
+    $('landmarkRows').classList.toggle('hidden', k !== 'landmark');
+  }
+  document.querySelectorAll('input[name="kind"]').forEach(r => r.addEventListener('change', syncKind));
+
+  function setStatus(message, isError) { const s = $('status'); s.textContent = message; s.classList.toggle('error', !!isError); }
+
+  // Place stays enabled: with no selection it explains what to do instead of silently doing nothing.
+  $('place').addEventListener('click', () => {
+    if (!count) { setStatus('Select one or more layers on the canvas first.', true); return; }
+    parent.postMessage({ pluginMessage: {
+      type: 'place', kind: kind(), order: order(), withCard: $('withCard').checked,
+      level: $('level').value, landmark: $('landmark').value, landmarkName: $('landmarkName').value.trim()
+    } }, '*');
+  });
+  $('renumber').addEventListener('click', () => parent.postMessage({ pluginMessage: { type: 'renumber' } }, '*'));
+  $('refresh').addEventListener('click', () => parent.postMessage({ pluginMessage: { type: 'refresh' } }, '*'));
+  $('clearSel').addEventListener('click', () => parent.postMessage({ pluginMessage: { type: 'clear', scope: 'selection' } }, '*'));
+  $('clearAll').addEventListener('click', () => {
+    if (!confirmClear) { confirmClear = true; $('clearAll').textContent = 'Confirm: remove all'; setStatus('This removes every annotation on this page. Press again to confirm.', true); setTimeout(() => { confirmClear = false; $('clearAll').textContent = 'Remove all on page'; }, 5000); return; }
+    confirmClear = false; $('clearAll').textContent = 'Remove all on page';
+    parent.postMessage({ pluginMessage: { type: 'clear', scope: 'page' } }, '*');
+  });
+
+  window.onmessage = e => {
+    const m = e.data.pluginMessage; if (!m) return;
+    if (m.type === 'selection') { count = m.count; $('selCount').textContent = count ? `${count} layer${count === 1 ? '' : 's'} selected` : 'Nothing selected'; }
+    if (m.type === 'status') setStatus(m.message, m.isError);
+    if (m.type === 'kit') $('kitHint').textContent = m.found.includes('Pin')
+      ? 'Using the A11y Annotations Kit components in this file.'
+      : 'Kit components not found in this file. Drawing matching annotations instead.';
+  };
+  syncKind();
+</script>
