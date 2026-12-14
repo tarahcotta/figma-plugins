@@ -37,6 +37,6 @@ Edit `src/` and `ui.html`, never `code.js`. CI typechecks, runs the tests and fa
 Try it: Figma desktop app → open a Design file → **Plugins → Development → Import plugin from manifest…** → choose `manifest.json`.
 
 ## Publish
-Figma desktop app → **Plugins → Manage plugins** → Publish. The plugin's published ID (`1714166377485548767`) is in `manifest.json`. Keep it: changing it publishes a new plugin instead of updating this one.
+Figma desktop app → **Plugins → Manage plugins** → Publish. The plugin's published ID (`1714167837838929122`) is in `manifest.json`. Keep it: changing it publishes a new plugin instead of updating this one.
 
 No network access. Your Figma name is stored with your findings so teammates can see who found what.
