@@ -1,0 +1,284 @@
+// Prediction Tracker — a FigJam widget for usability tests.
+// Write a prediction for a task before the first session and lock it, record each participant's result,
+// and get Met / Not met against the number you committed to. Explore tasks just count.
+import {
+  Comparator, Measure, Prediction, Result, MEASURE_TEXT, RESULT_TEXT, STATUS_TEXT,
+  evaluate, formatTime, predictionSentence, stickyText, tally, verdictDetail,
+} from './logic'
+
+const { widget } = figma
+const { AutoLayout, Text, Input, useSyncedState, useSyncedMap, usePropertyMenu, useWidgetNodeId } = widget
+
+// State-Complete Components light tokens
+const C = {
+  canvas: '#FFFFFF', surface: '#F7F7F8', text: '#18181B', secondary: '#52525B', disabled: '#A1A1AA',
+  accent: '#4F46E5', accentSubtle: '#E0E7FF', onAccent: '#FFFFFF',
+  success: '#15803D', successSubtle: '#DCFCE7', danger: '#B91C1C', dangerSubtle: '#FEE2E2',
+  warning: '#92400E', warningSubtle: '#FEF3C7', border: '#71717A', subtle: '#E1E1E5',
+}
+const FONT = 'Inter'
+const DOCS = 'https://github.com/tarahcotta/state-complete/tree/main/plugins/figma/prediction-tracker'
+const MEASURES: Measure[] = ['pass', 'passAny', 'help', 'fail']
+const RESULTS: Result[] = ['pass', 'help', 'fail', 'noshow']
+const RESULT_TONE: Record<Result, [string, string]> = {
+  pass: [C.success, C.successSubtle], help: [C.warning, C.warningSubtle], fail: [C.danger, C.dangerSubtle], noshow: [C.secondary, C.surface],
+}
+
+type Kind = 'check' | 'explore'
+
+function Widget() {
+  const widgetId = useWidgetNodeId()
+  const [kind, setKind] = useSyncedState<Kind>('kind', 'check')
+  const [taskId, setTaskId] = useSyncedState('taskId', 'T1')
+  const [task, setTask] = useSyncedState('task', '')
+  const [comparator, setComparator] = useSyncedState<Comparator>('comparator', 'atLeast')
+  const [threshold, setThreshold] = useSyncedState('threshold', 4)
+  const [planned, setPlanned] = useSyncedState('planned', 5)
+  const [measure, setMeasure] = useSyncedState<Measure>('measure', 'pass')
+  const [decision, setDecision] = useSyncedState('decision', '')
+  const [question, setQuestion] = useSyncedState('question', '')
+  const [lockedAt, setLockedAt] = useSyncedState('lockedAt', '')
+  const [lockedBy, setLockedBy] = useSyncedState('lockedBy', '')
+  const [rows, setRows] = useSyncedState('rows', 5)
+  const results = useSyncedMap<Result>('results')
+
+  const locked = lockedAt !== ''
+  const prediction: Prediction = { comparator, threshold, planned, measure }
+  const list: (Result | undefined)[] = Array.from({ length: rows }, (_, i) => results.get('P' + (i + 1)))
+  const t = tally(list)
+
+  async function postSticky() {
+    const node = await figma.getNodeByIdAsync(widgetId)
+    if (!node || !('x' in node)) return
+    const st = figma.createSticky()
+    await figma.loadFontAsync(st.text.fontName as FontName)
+    st.text.characters = kind === 'check'
+      ? stickyText({ taskId, task, prediction, decision, lockedAt, results: list })
+      : [`${taskId} · ${task}`, `Explore: ${question || 'no question written'}`, `Pass ${t.pass} · With help ${t.help} · Fail ${t.fail}${t.noshow ? ` · No-show ${t.noshow}` : ''}`].join('\n')
+    const parent = node.parent
+    if (parent && parent.type !== 'DOCUMENT' && 'appendChild' in parent) parent.appendChild(st)
+    st.x = node.x + node.width + 40
+    st.y = node.y
+    figma.notify('Result posted next to the tracker')
+  }
+
+  usePropertyMenu(
+    [
+      ...(!locked ? [{
+        itemType: 'dropdown' as const, propertyName: 'kind', tooltip: 'Task type', selectedOption: kind,
+        options: [{ option: 'check', label: 'Check: predict a number' }, { option: 'explore', label: 'Explore: open question' }],
+      }] : []),
+      ...(locked ? [{ itemType: 'action' as const, propertyName: 'add', tooltip: 'Add participant' }] : []),
+      ...(locked && t.recorded > 0 ? [{ itemType: 'action' as const, propertyName: 'post', tooltip: 'Post result as sticky' }] : []),
+      { itemType: 'separator' as const },
+      { itemType: 'link' as const, propertyName: 'docs', tooltip: 'How to use', href: DOCS },
+    ],
+    async ({ propertyName, propertyValue }) => {
+      if (propertyName === 'kind') setKind(propertyValue as Kind)
+      if (propertyName === 'add') setRows(rows + 1)
+      if (propertyName === 'post') await postSticky()
+    },
+  )
+
+  function lock() {
+    if (!task.trim()) { figma.notify('Write the task first'); return }
+    if (kind === 'check' && threshold > planned) { figma.notify(`The prediction can’t be more than ${planned} people`); return }
+    if (kind === 'explore' && !question.trim()) { figma.notify('Write the question you want this task to answer'); return }
+    setLockedAt(new Date().toISOString())
+    setLockedBy((figma.currentUser && figma.currentUser.name) || '')
+    setRows(planned)
+  }
+
+  function setResult(p: string, r: Result) {
+    if (results.get(p) === r) results.delete(p)
+    else results.set(p, r)
+  }
+
+  const v = evaluate(prediction, list)
+  const tone: Record<string, [string, string]> = {
+    met: [C.success, C.successSubtle], alreadyMet: [C.success, C.successSubtle],
+    notMet: [C.danger, C.dangerSubtle], cantBeMet: [C.danger, C.dangerSubtle], open: [C.secondary, C.surface],
+  }
+
+  return (
+    <AutoLayout name="Prediction Tracker" direction="vertical" width={440} padding={24} spacing={16}
+      fill={C.canvas} cornerRadius={16} stroke={C.subtle} strokeWidth={1}
+      effect={{ type: 'drop-shadow', color: { r: 0, g: 0, b: 0, a: 0.08 }, offset: { x: 0, y: 2 }, blur: 8 }}>
+
+      {/* Header: task ID, type, lock status */}
+      <AutoLayout width="fill-parent" verticalAlignItems="center" spacing={8}>
+        {locked
+          ? <Text fontFamily={FONT} fontSize={14} fontWeight={700} fill={C.accent}>{taskId}</Text>
+          : <Input value={taskId} onTextEditEnd={e => setTaskId(e.characters.trim() || 'T1')} width={44}
+              fontFamily={FONT} fontSize={14} fontWeight={700} fill={C.accent}
+              inputFrameProps={{ fill: C.accentSubtle, cornerRadius: 6, padding: { horizontal: 6, vertical: 4 } }} />}
+        <Pill text={kind === 'check' ? 'CHECK' : 'EXPLORE'} fg={C.secondary} bg={C.surface} />
+        <AutoLayout width="fill-parent" horizontalAlignItems="end">
+          <Text fontFamily={FONT} fontSize={12} fill={locked ? C.secondary : C.warning}>
+            {locked ? `Locked ${formatTime(lockedAt)}${lockedBy ? ' · ' + lockedBy : ''}` : 'Draft · not locked'}
+          </Text>
+        </AutoLayout>
+      </AutoLayout>
+
+      {/* Task */}
+      {locked
+        ? <Text fontFamily={FONT} fontSize={18} fontWeight={600} fill={C.text} width="fill-parent">{task}</Text>
+        : <Input value={task} placeholder="Task, e.g. Change the date range to last month" onTextEditEnd={e => setTask(e.characters.trim())}
+            fontFamily={FONT} fontSize={18} fontWeight={600} fill={C.text} width="fill-parent" inputBehavior="wrap"
+            inputFrameProps={{ fill: C.surface, cornerRadius: 8, padding: { horizontal: 12, vertical: 8 } }} />}
+
+      {kind === 'check'
+        ? <CheckSetup locked={locked} p={prediction} decision={decision}
+            set={{ setComparator, setThreshold, setPlanned, setMeasure, setDecision }} />
+        : <ExploreSetup locked={locked} question={question} setQuestion={setQuestion} />}
+
+      {!locked && (
+        <AutoLayout direction="vertical" width="fill-parent" spacing={8}>
+          <Button label={kind === 'check' ? 'Lock prediction' : 'Lock question and start'} onClick={lock} />
+          <Text fontFamily={FONT} fontSize={12} fill={C.secondary} width="fill-parent">
+            {kind === 'check'
+              ? 'Lock before session 1. After that the prediction can’t be edited, so the result can’t quietly move it. To change it, add a new tracker; this one stays as the record.'
+              : 'Explore tasks have no pass line. Lock the question so the sessions answer what you set out to ask.'}
+          </Text>
+        </AutoLayout>
+      )}
+
+      {locked && (
+        <AutoLayout direction="vertical" width="fill-parent" spacing={6}>
+          {list.map((r, i) => {
+            const p = 'P' + (i + 1)
+            return (
+              <AutoLayout key={p} width="fill-parent" verticalAlignItems="center" spacing={6}>
+                <Text fontFamily={FONT} fontSize={13} fontWeight={600} fill={C.text} width={28}>{p}</Text>
+                {RESULTS.map(res => <Chip key={res} label={RESULT_TEXT[res]} on={r === res} tone={RESULT_TONE[res]}
+                  onClick={() => setResult(p, res)} />)}
+              </AutoLayout>
+            )
+          })}
+          <Text fontFamily={FONT} fontSize={12} fill={C.secondary}>
+            {`${t.recorded} of ${rows} recorded · Pass ${t.pass} · With help ${t.help} · Fail ${t.fail}${t.noshow ? ` · No-show ${t.noshow}` : ''}`}
+          </Text>
+        </AutoLayout>
+      )}
+
+      {locked && kind === 'check' && (
+        <AutoLayout direction="vertical" width="fill-parent" padding={14} spacing={4} cornerRadius={10}
+          fill={tone[v.status][1]} name="Verdict">
+          <Text fontFamily={FONT} fontSize={15} fontWeight={700} fill={tone[v.status][0]}>
+            {(v.status === 'met' || v.status === 'alreadyMet' ? '✓ ' : v.status === 'open' ? '' : '✕ ') + STATUS_TEXT[v.status]}
+          </Text>
+          <Text fontFamily={FONT} fontSize={13} fill={C.text} width="fill-parent">{verdictDetail(prediction, v)}</Text>
+          {(v.status === 'notMet' || v.status === 'cantBeMet') && decision
+            ? <Text fontFamily={FONT} fontSize={13} fill={C.text} width="fill-parent">{'Decision: ' + decision}</Text> : null}
+        </AutoLayout>
+      )}
+
+      {locked && t.recorded > 0 && <Button label="Post result as sticky" secondary onClick={postSticky} />}
+    </AutoLayout>
+  )
+}
+
+function CheckSetup(props: {
+  locked: boolean; p: Prediction; decision: string
+  set: { setComparator: (c: Comparator) => void; setThreshold: (n: number) => void; setPlanned: (n: number) => void; setMeasure: (m: Measure) => void; setDecision: (s: string) => void }
+}) {
+  const { locked, p, decision, set } = props
+  if (locked) return (
+    <AutoLayout direction="vertical" width="fill-parent" spacing={4}>
+      <Label text="PREDICTED" />
+      <Text fontFamily={FONT} fontSize={15} fill={C.text} width="fill-parent">{predictionSentence(p)}</Text>
+      {decision ? <Text fontFamily={FONT} fontSize={13} fill={C.secondary} width="fill-parent">{'If not met: ' + decision}</Text> : null}
+    </AutoLayout>
+  )
+  return (
+    <AutoLayout direction="vertical" width="fill-parent" spacing={10}>
+      <Label text="PREDICTION" />
+      <AutoLayout width="fill-parent" verticalAlignItems="center" spacing={6} wrap>
+        <Chip label={p.comparator === 'atLeast' ? 'At least' : 'At most'} on tone={[C.accent, C.accentSubtle]}
+          tooltip="Switch between at least and at most" onClick={() => set.setComparator(p.comparator === 'atLeast' ? 'atMost' : 'atLeast')} />
+        <Stepper value={p.threshold} min={0} max={p.planned} onChange={set.setThreshold} label="people" />
+        <Text fontFamily={FONT} fontSize={14} fill={C.text}>of</Text>
+        <Stepper value={p.planned} min={1} max={20} onChange={n => { set.setPlanned(n); if (p.threshold > n) set.setThreshold(n) }} label="participants" />
+      </AutoLayout>
+      <AutoLayout width="fill-parent" spacing={6} wrap>
+        {MEASURES.map(m => <Chip key={m} label={MEASURE_TEXT[m]} on={p.measure === m} tone={[C.accent, C.accentSubtle]} onClick={() => set.setMeasure(m)} />)}
+      </AutoLayout>
+      <Text fontFamily={FONT} fontSize={13} fill={C.secondary} width="fill-parent">{'Reads: ' + predictionSentence(p)}</Text>
+      <Input value={decision} placeholder="If not met, we will… (e.g. revisit the fix before launch)" onTextEditEnd={e => set.setDecision(e.characters.trim())}
+        fontFamily={FONT} fontSize={14} fill={C.text} width="fill-parent" inputBehavior="wrap"
+        inputFrameProps={{ fill: C.surface, cornerRadius: 8, padding: { horizontal: 12, vertical: 8 } }} />
+    </AutoLayout>
+  )
+}
+
+function ExploreSetup(props: { locked: boolean; question: string; setQuestion: (s: string) => void }) {
+  if (props.locked) return (
+    <AutoLayout direction="vertical" width="fill-parent" spacing={4}>
+      <Label text="QUESTION" />
+      <Text fontFamily={FONT} fontSize={15} fill={C.text} width="fill-parent">{props.question}</Text>
+    </AutoLayout>
+  )
+  return (
+    <AutoLayout direction="vertical" width="fill-parent" spacing={8}>
+      <Label text="QUESTION" />
+      <Input value={props.question} placeholder="What do you want to learn? e.g. How do people expect to set a custom range?"
+        onTextEditEnd={e => props.setQuestion(e.characters.trim())} fontFamily={FONT} fontSize={14} fill={C.text} width="fill-parent" inputBehavior="wrap"
+        inputFrameProps={{ fill: C.surface, cornerRadius: 8, padding: { horizontal: 12, vertical: 8 } }} />
+    </AutoLayout>
+  )
+}
+
+function Label(props: { text: string }) {
+  return <Text fontFamily={FONT} fontSize={11} fontWeight={600} letterSpacing={0.6} fill={C.secondary}>{props.text}</Text>
+}
+
+function Pill(props: { text: string; fg: string; bg: string }) {
+  return (
+    <AutoLayout padding={{ horizontal: 8, vertical: 3 }} cornerRadius={999} fill={props.bg}>
+      <Text fontFamily={FONT} fontSize={11} fontWeight={600} letterSpacing={0.4} fill={props.fg}>{props.text}</Text>
+    </AutoLayout>
+  )
+}
+
+// Selected chips use a fill, a bold label and a check, so the state never depends on color alone.
+function Chip(props: { label: string; on: boolean; tone: [string, string]; onClick: () => void; tooltip?: string }) {
+  const [fg, bg] = props.tone
+  return (
+    <AutoLayout padding={{ horizontal: 10, vertical: 6 }} cornerRadius={8} fill={props.on ? bg : C.canvas}
+      stroke={props.on ? fg : C.subtle} strokeWidth={1} onClick={props.onClick} tooltip={props.tooltip}
+      hoverStyle={{ fill: props.on ? bg : C.surface }}>
+      <Text fontFamily={FONT} fontSize={12} fontWeight={props.on ? 700 : 500} fill={props.on ? fg : C.text}>
+        {(props.on ? '✓ ' : '') + props.label}
+      </Text>
+    </AutoLayout>
+  )
+}
+
+function Stepper(props: { value: number; min: number; max: number; onChange: (n: number) => void; label: string }) {
+  const btn = (txt: string, next: number, tip: string) => (
+    <AutoLayout width={28} height={28} horizontalAlignItems="center" verticalAlignItems="center" cornerRadius={6}
+      fill={C.surface} hoverStyle={{ fill: C.subtle }} tooltip={tip}
+      onClick={() => props.onChange(Math.max(props.min, Math.min(props.max, next)))}>
+      <Text fontFamily={FONT} fontSize={16} fontWeight={600} fill={C.text}>{txt}</Text>
+    </AutoLayout>
+  )
+  return (
+    <AutoLayout verticalAlignItems="center" spacing={4}>
+      {btn('–', props.value - 1, 'Fewer ' + props.label)}
+      <Text fontFamily={FONT} fontSize={16} fontWeight={700} fill={C.text} width={24} horizontalAlignText="center">{String(props.value)}</Text>
+      {btn('+', props.value + 1, 'More ' + props.label)}
+    </AutoLayout>
+  )
+}
+
+function Button(props: { label: string; onClick: () => void; secondary?: boolean }) {
+  return (
+    <AutoLayout width="fill-parent" height={40} horizontalAlignItems="center" verticalAlignItems="center" cornerRadius={8}
+      fill={props.secondary ? C.canvas : C.accent} stroke={props.secondary ? C.border : undefined} strokeWidth={props.secondary ? 1 : 0}
+      hoverStyle={{ opacity: 0.9 }} onClick={props.onClick}>
+      <Text fontFamily={FONT} fontSize={14} fontWeight={600} fill={props.secondary ? C.text : C.onAccent}>{props.label}</Text>
+    </AutoLayout>
+  )
+}
+
+widget.register(Widget)

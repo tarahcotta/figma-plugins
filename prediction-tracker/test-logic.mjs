@@ -1,0 +1,32 @@
+// Unit tests for widget-src/logic.ts. Run: node plugins/figma/prediction-tracker/test-logic.mjs
+import { build } from 'esbuild';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+const here = dirname(fileURLToPath(import.meta.url));
+const out = await build({ entryPoints: [join(here, 'widget-src/logic.ts')], bundle: true, format: 'esm', write: false, platform: 'node' });
+const L = await import('data:text/javascript,' + encodeURIComponent(out.outputFiles[0].text));
+let fails = 0;
+const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); console.log((ok ? 'ok   ' : 'FAIL ') + m + (ok ? '' : `\n     got ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`)); if (!ok) fails++; };
+const P = (comparator, threshold, measure, planned = 5) => ({ comparator, threshold, measure, planned });
+const u = undefined;
+
+eq(L.predictionSentence(P('atLeast', 4, 'pass')), 'At least 4 of 5 pass without help', 'sentence');
+eq(L.evaluate(P('atLeast', 4, 'pass'), ['pass', 'pass', 'pass', 'pass', 'fail']).status, 'met', 'at least 4 pass: 4 → met');
+eq(L.evaluate(P('atLeast', 4, 'pass'), ['pass', 'help', 'pass', 'pass', 'fail']).status, 'notMet', 'help does not count as pass without help');
+eq(L.evaluate(P('atLeast', 4, 'passAny'), ['pass', 'help', 'pass', 'pass', 'fail']).status, 'met', 'help counts for "with or without help"');
+eq(L.evaluate(P('atLeast', 4, 'pass'), ['pass', 'pass', 'pass', 'pass', u]).status, 'alreadyMet', 'decided before the last session');
+eq(L.evaluate(P('atLeast', 4, 'pass'), ['fail', 'fail', u, u, u]).status, 'cantBeMet', 'cannot reach 4 with 3 left');
+eq(L.evaluate(P('atLeast', 4, 'pass'), ['pass', 'fail', u, u, u]).status, 'open', 'still open');
+eq(L.evaluate(P('atMost', 1, 'pass'), ['fail', 'help', 'pass', 'fail', 'fail']).status, 'met', 'at most 1 pass: 1 → met');
+eq(L.evaluate(P('atMost', 1, 'pass'), ['pass', 'pass', u, u, u]).status, 'cantBeMet', 'at most 1: 2 already → cannot be met');
+eq(L.evaluate(P('atMost', 1, 'pass'), ['fail', 'fail', 'fail', 'fail', u]).status, 'alreadyMet', 'at most 1: 0 so far with 1 left can never exceed 1');
+eq(L.evaluate(P('atMost', 1, 'pass'), ['pass', 'fail', 'fail', u, u]).status, 'open', 'at most 1: 1 so far with 2 left is open');
+eq(L.evaluate(P('atLeast', 2, 'help'), ['help', 'help', 'pass', u, u]).status, 'alreadyMet', 'need help ≥2');
+eq(L.evaluate(P('atLeast', 4, 'pass'), ['pass', 'pass', 'pass', 'noshow', 'pass']), { status: 'met', count: 4, attended: 4, pending: 0, final: true }, 'no-show excluded from attended');
+eq(L.evaluate(P('atLeast', 4, 'pass'), ['pass', 'pass', 'pass', 'noshow', 'fail']).status, 'notMet', 'no-show can make a prediction unreachable');
+eq(L.verdictLine(P('atLeast', 4, 'pass'), L.evaluate(P('atLeast', 4, 'pass'), ['pass', 'fail', u, u, u])), '1 of 2 pass without help so far · 3 still to run · needs 3 more', 'open line');
+eq(L.verdictLine(P('atLeast', 4, 'pass'), L.evaluate(P('atLeast', 4, 'pass'), ['pass', 'pass', 'pass', 'help', 'pass'])), 'Met: 4 of 5 pass without help', 'final line');
+eq(L.tally(['pass', 'help', u, 'noshow']), { pass: 1, help: 1, fail: 0, noshow: 1, recorded: 3, pending: 1 }, 'tally');
+const s = L.stickyText({ taskId: 'T2', task: 'Change the date range', prediction: P('atLeast', 4, 'pass'), decision: 'Revisit the range fix', lockedAt: '2026-12-13T20:41:00', results: ['pass', 'fail', 'help', 'pass', 'pass'] });
+eq(s.split('\n'), ['T2 · Change the date range', 'Predicted (locked 13 Dec 2026, 20:41): At least 4 of 5 pass without help', 'Result: Not met: 3 of 5 pass without help', 'Pass 3 · With help 1 · Fail 1', 'Decision: Revisit the range fix'], 'sticky text includes the decision when not met');
+console.log(fails ? `${fails} failed` : 'all passed'); process.exit(fails ? 1 : 0);

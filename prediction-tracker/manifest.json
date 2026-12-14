@@ -1,0 +1,12 @@
+{
+  "name": "Prediction Tracker",
+  "id": "prediction-tracker-dev",
+  "api": "1.0.0",
+  "widgetApi": "1.0.0",
+  "editorType": ["figjam"],
+  "containsWidget": true,
+  "main": "code.js",
+  "permissions": ["currentuser"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": { "allowedDomains": ["none"] }
+}
