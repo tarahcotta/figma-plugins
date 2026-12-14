@@ -40,6 +40,8 @@ function Widget() {
   const [lockedAt, setLockedAt] = useSyncedState('lockedAt', '')
   const [lockedBy, setLockedBy] = useSyncedState('lockedBy', '')
   const [rows, setRows] = useSyncedState('rows', 5)
+  // Which field Lock found missing. Shown next to that field, not in a toast that disappears.
+  const [lockError, setLockError] = useSyncedState<'' | 'task' | 'question' | 'threshold'>('lockError', '')
   const results = useSyncedMap<Result>('results')
 
   const locked = lockedAt !== ''
@@ -75,15 +77,16 @@ function Widget() {
     ],
     async ({ propertyName, propertyValue }) => {
       if (propertyName === 'kind') setKind(propertyValue as Kind)
-      if (propertyName === 'add') setRows(rows + 1)
+      if (propertyName === 'add') setRows(Math.min(rows + 1, MAX_ROWS))
       if (propertyName === 'post') await postSticky()
     },
   )
 
   function lock() {
-    if (!task.trim()) { figma.notify('Write the task first'); return }
-    if (kind === 'check' && threshold > planned) { figma.notify(`The prediction can’t be more than ${planned} people`); return }
-    if (kind === 'explore' && !question.trim()) { figma.notify('Write the question you want this task to answer'); return }
+    if (!task.trim()) { setLockError('task'); return }
+    if (kind === 'check' && threshold > planned) { setLockError('threshold'); return }
+    if (kind === 'explore' && !question.trim()) { setLockError('question'); return }
+    setLockError('')
     setLockedAt(new Date().toISOString())
     setLockedBy((figma.currentUser && figma.currentUser.name) || '')
     setRows(planned)
@@ -123,14 +126,20 @@ function Widget() {
       {/* Task */}
       {locked
         ? <Text fontFamily={FONT} fontSize={18} fontWeight={600} fill={C.text} width="fill-parent">{task}</Text>
-        : <Input value={task} placeholder="Task, e.g. Change the date range to last month" onTextEditEnd={e => setTask(e.characters.trim())}
-            fontFamily={FONT} fontSize={18} fontWeight={600} fill={C.text} width="fill-parent" inputBehavior="wrap"
-            inputFrameProps={{ fill: C.surface, cornerRadius: 8, padding: { horizontal: 12, vertical: 8 } }} />}
+        : <AutoLayout direction="vertical" width="fill-parent" spacing={6}>
+            <Input value={task} placeholder="Task, e.g. Change the date range to last month"
+              onTextEditEnd={e => { setTask(e.characters.trim()); if (lockError === 'task' && e.characters.trim()) setLockError('') }}
+              fontFamily={FONT} fontSize={18} fontWeight={600} fill={C.text} width="fill-parent" inputBehavior="wrap"
+              inputFrameProps={{ fill: C.surface, cornerRadius: 8, padding: { horizontal: 12, vertical: 8 }, ...errFrame(lockError === 'task') }} />
+            {lockError === 'task' ? <FieldError text="Write the task first, then lock." /> : null}
+          </AutoLayout>}
 
       {kind === 'check'
         ? <CheckSetup locked={locked} p={prediction} decision={decision}
-            set={{ setComparator, setThreshold, setPlanned, setMeasure, setDecision }} />
-        : <ExploreSetup locked={locked} question={question} setQuestion={setQuestion} />}
+            set={{ setComparator, setThreshold, setPlanned, setMeasure, setDecision }}
+            error={lockError === 'threshold' ? `The prediction can’t be more than ${planned} people.` : ''} />
+        : <ExploreSetup locked={locked} question={question} error={lockError === 'question'}
+            setQuestion={q => { setQuestion(q); if (lockError === 'question' && q) setLockError('') }} />}
 
       {!locked && (
         <AutoLayout direction="vertical" width="fill-parent" spacing={8}>
@@ -151,10 +160,16 @@ function Widget() {
               <AutoLayout key={p} width="fill-parent" verticalAlignItems="center" spacing={6}>
                 <Text fontFamily={FONT} fontSize={13} fontWeight={600} fill={C.text} width={28}>{p}</Text>
                 {RESULTS.map(res => <Chip key={res} label={RESULT_TEXT[res]} on={r === res} tone={RESULT_TONE[res]}
-                  onClick={() => setResult(p, res)} />)}
+                  tooltip={r === res ? 'Click again to clear' : undefined} onClick={() => setResult(p, res)} />)}
               </AutoLayout>
             )
           })}
+          {/* Adding and removing people is here, not only in the toolbar, so it can be found. */}
+          <AutoLayout spacing={8} verticalAlignItems="center">
+            {rows < MAX_ROWS ? <SmallButton label="+ Add participant" onClick={() => setRows(rows + 1)} /> : null}
+            {rows > 1 && list[rows - 1] === undefined
+              ? <SmallButton label={`Remove P${rows}`} tooltip="Only an empty last row can be removed" onClick={() => setRows(rows - 1)} /> : null}
+          </AutoLayout>
           <Text fontFamily={FONT} fontSize={12} fill={C.secondary}>
             {`${t.recorded} of ${rows} recorded · Pass ${t.pass} · With help ${t.help} · Fail ${t.fail}${t.noshow ? ` · No-show ${t.noshow}` : ''}`}
           </Text>
@@ -178,8 +193,16 @@ function Widget() {
   )
 }
 
+const MAX_ROWS = 40
+
+// Error frame for an Input: a red stroke, plus the FieldError text below (so it isn't color alone).
+function errFrame(on: boolean) { return on ? { stroke: C.danger, strokeWidth: 2 } : {} }
+function FieldError(props: { text: string }) {
+  return <Text fontFamily={FONT} fontSize={12} fontWeight={600} fill={C.danger} width="fill-parent">{'✕ ' + props.text}</Text>
+}
+
 function CheckSetup(props: {
-  locked: boolean; p: Prediction; decision: string
+  locked: boolean; p: Prediction; decision: string; error: string
   set: { setComparator: (c: Comparator) => void; setThreshold: (n: number) => void; setPlanned: (n: number) => void; setMeasure: (m: Measure) => void; setDecision: (s: string) => void }
 }) {
   const { locked, p, decision, set } = props
@@ -200,6 +223,7 @@ function CheckSetup(props: {
         <Text fontFamily={FONT} fontSize={14} fill={C.text}>of</Text>
         <Stepper value={p.planned} min={1} max={20} onChange={n => { set.setPlanned(n); if (p.threshold > n) set.setThreshold(n) }} label="participants" />
       </AutoLayout>
+      {props.error ? <FieldError text={props.error} /> : null}
       <AutoLayout width="fill-parent" spacing={6} wrap>
         {MEASURES.map(m => <Chip key={m} label={MEASURE_TEXT[m]} on={p.measure === m} tone={[C.accent, C.accentSubtle]} onClick={() => set.setMeasure(m)} />)}
       </AutoLayout>
@@ -211,7 +235,7 @@ function CheckSetup(props: {
   )
 }
 
-function ExploreSetup(props: { locked: boolean; question: string; setQuestion: (s: string) => void }) {
+function ExploreSetup(props: { locked: boolean; question: string; error: boolean; setQuestion: (s: string) => void }) {
   if (props.locked) return (
     <AutoLayout direction="vertical" width="fill-parent" spacing={4}>
       <Label text="QUESTION" />
@@ -223,7 +247,8 @@ function ExploreSetup(props: { locked: boolean; question: string; setQuestion: (
       <Label text="QUESTION" />
       <Input value={props.question} placeholder="What do you want to learn? e.g. How do people expect to set a custom range?"
         onTextEditEnd={e => props.setQuestion(e.characters.trim())} fontFamily={FONT} fontSize={14} fill={C.text} width="fill-parent" inputBehavior="wrap"
-        inputFrameProps={{ fill: C.surface, cornerRadius: 8, padding: { horizontal: 12, vertical: 8 } }} />
+        inputFrameProps={{ fill: C.surface, cornerRadius: 8, padding: { horizontal: 12, vertical: 8 }, ...errFrame(props.error) }} />
+      {props.error ? <FieldError text="Write the question you want this task to answer, then lock." /> : null}
     </AutoLayout>
   )
 }
@@ -241,11 +266,12 @@ function Pill(props: { text: string; fg: string; bg: string }) {
 }
 
 // Selected chips use a fill, a bold label and a check, so the state never depends on color alone.
+// Unselected chips keep a #71717A outline (4.8:1), so they read as controls (WCAG 1.4.11 needs 3:1).
 function Chip(props: { label: string; on: boolean; tone: [string, string]; onClick: () => void; tooltip?: string }) {
   const [fg, bg] = props.tone
   return (
     <AutoLayout padding={{ horizontal: 10, vertical: 6 }} cornerRadius={8} fill={props.on ? bg : C.canvas}
-      stroke={props.on ? fg : C.subtle} strokeWidth={1} onClick={props.onClick} tooltip={props.tooltip}
+      stroke={props.on ? fg : C.border} strokeWidth={1} onClick={props.onClick} tooltip={props.tooltip}
       hoverStyle={{ fill: props.on ? bg : C.surface }}>
       <Text fontFamily={FONT} fontSize={12} fontWeight={props.on ? 700 : 500} fill={props.on ? fg : C.text}>
         {(props.on ? '✓ ' : '') + props.label}
@@ -277,6 +303,15 @@ function Button(props: { label: string; onClick: () => void; secondary?: boolean
       fill={props.secondary ? C.canvas : C.accent} stroke={props.secondary ? C.border : undefined} strokeWidth={props.secondary ? 1 : 0}
       hoverStyle={{ opacity: 0.9 }} onClick={props.onClick}>
       <Text fontFamily={FONT} fontSize={14} fontWeight={600} fill={props.secondary ? C.text : C.onAccent}>{props.label}</Text>
+    </AutoLayout>
+  )
+}
+
+function SmallButton(props: { label: string; onClick: () => void; tooltip?: string }) {
+  return (
+    <AutoLayout padding={{ horizontal: 10, vertical: 6 }} cornerRadius={8} fill={C.canvas} stroke={C.border} strokeWidth={1}
+      hoverStyle={{ fill: C.surface }} onClick={props.onClick} tooltip={props.tooltip}>
+      <Text fontFamily={FONT} fontSize={12} fontWeight={600} fill={C.text}>{props.label}</Text>
     </AutoLayout>
   )
 }

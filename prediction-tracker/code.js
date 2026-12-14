@@ -1,6 +1,23 @@
 // Generated from widget-src by build.mjs. Edit widget-src, not this file.
 "use strict";
 (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __propIsEnum = Object.prototype.propertyIsEnumerable;
+  var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+  var __spreadValues = (a, b) => {
+    for (var prop in b || (b = {}))
+      if (__hasOwnProp.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    if (__getOwnPropSymbols)
+      for (var prop of __getOwnPropSymbols(b)) {
+        if (__propIsEnum.call(b, prop))
+          __defNormalProp(a, prop, b[prop]);
+      }
+    return a;
+  };
+
   // widget-src/logic.ts
   var MEASURE_TEXT = {
     pass: "pass without help",
@@ -135,6 +152,7 @@
     const [lockedAt, setLockedAt] = useSyncedState("lockedAt", "");
     const [lockedBy, setLockedBy] = useSyncedState("lockedBy", "");
     const [rows, setRows] = useSyncedState("rows", 5);
+    const [lockError, setLockError] = useSyncedState("lockError", "");
     const results = useSyncedMap("results");
     const locked = lockedAt !== "";
     const prediction = { comparator, threshold, planned, measure };
@@ -167,23 +185,24 @@
       ],
       async ({ propertyName, propertyValue }) => {
         if (propertyName === "kind") setKind(propertyValue);
-        if (propertyName === "add") setRows(rows + 1);
+        if (propertyName === "add") setRows(Math.min(rows + 1, MAX_ROWS));
         if (propertyName === "post") await postSticky();
       }
     );
     function lock() {
       if (!task.trim()) {
-        figma.notify("Write the task first");
+        setLockError("task");
         return;
       }
       if (kind === "check" && threshold > planned) {
-        figma.notify(`The prediction can\u2019t be more than ${planned} people`);
+        setLockError("threshold");
         return;
       }
       if (kind === "explore" && !question.trim()) {
-        figma.notify("Write the question you want this task to answer");
+        setLockError("question");
         return;
       }
+      setLockError("");
       setLockedAt((/* @__PURE__ */ new Date()).toISOString());
       setLockedBy(figma.currentUser && figma.currentUser.name || "");
       setRows(planned);
@@ -227,30 +246,45 @@
           inputFrameProps: { fill: C.accentSubtle, cornerRadius: 6, padding: { horizontal: 6, vertical: 4 } }
         }
       ), /* @__PURE__ */ figma.widget.h(Pill, { text: kind === "check" ? "CHECK" : "EXPLORE", fg: C.secondary, bg: C.surface }), /* @__PURE__ */ figma.widget.h(AutoLayout, { width: "fill-parent", horizontalAlignItems: "end" }, /* @__PURE__ */ figma.widget.h(Text, { fontFamily: FONT, fontSize: 12, fill: locked ? C.secondary : C.warning }, locked ? `Locked ${formatTime(lockedAt)}${lockedBy ? " \xB7 " + lockedBy : ""}` : "Draft \xB7 not locked"))),
-      locked ? /* @__PURE__ */ figma.widget.h(Text, { fontFamily: FONT, fontSize: 18, fontWeight: 600, fill: C.text, width: "fill-parent" }, task) : /* @__PURE__ */ figma.widget.h(
+      locked ? /* @__PURE__ */ figma.widget.h(Text, { fontFamily: FONT, fontSize: 18, fontWeight: 600, fill: C.text, width: "fill-parent" }, task) : /* @__PURE__ */ figma.widget.h(AutoLayout, { direction: "vertical", width: "fill-parent", spacing: 6 }, /* @__PURE__ */ figma.widget.h(
         Input,
         {
           value: task,
           placeholder: "Task, e.g. Change the date range to last month",
-          onTextEditEnd: (e) => setTask(e.characters.trim()),
+          onTextEditEnd: (e) => {
+            setTask(e.characters.trim());
+            if (lockError === "task" && e.characters.trim()) setLockError("");
+          },
           fontFamily: FONT,
           fontSize: 18,
           fontWeight: 600,
           fill: C.text,
           width: "fill-parent",
           inputBehavior: "wrap",
-          inputFrameProps: { fill: C.surface, cornerRadius: 8, padding: { horizontal: 12, vertical: 8 } }
+          inputFrameProps: __spreadValues({ fill: C.surface, cornerRadius: 8, padding: { horizontal: 12, vertical: 8 } }, errFrame(lockError === "task"))
         }
-      ),
+      ), lockError === "task" ? /* @__PURE__ */ figma.widget.h(FieldError, { text: "Write the task first, then lock." }) : null),
       kind === "check" ? /* @__PURE__ */ figma.widget.h(
         CheckSetup,
         {
           locked,
           p: prediction,
           decision,
-          set: { setComparator, setThreshold, setPlanned, setMeasure, setDecision }
+          set: { setComparator, setThreshold, setPlanned, setMeasure, setDecision },
+          error: lockError === "threshold" ? `The prediction can\u2019t be more than ${planned} people.` : ""
         }
-      ) : /* @__PURE__ */ figma.widget.h(ExploreSetup, { locked, question, setQuestion }),
+      ) : /* @__PURE__ */ figma.widget.h(
+        ExploreSetup,
+        {
+          locked,
+          question,
+          error: lockError === "question",
+          setQuestion: (q) => {
+            setQuestion(q);
+            if (lockError === "question" && q) setLockError("");
+          }
+        }
+      ),
       !locked && /* @__PURE__ */ figma.widget.h(AutoLayout, { direction: "vertical", width: "fill-parent", spacing: 8 }, /* @__PURE__ */ figma.widget.h(Button, { label: kind === "check" ? "Lock prediction" : "Lock question and start", onClick: lock }), /* @__PURE__ */ figma.widget.h(Text, { fontFamily: FONT, fontSize: 12, fill: C.secondary, width: "fill-parent" }, kind === "check" ? "Lock before session 1. After that the prediction can\u2019t be edited, so the result can\u2019t quietly move it. To change it, add a new tracker; this one stays as the record." : "Explore tasks have no pass line. Lock the question so the sessions answer what you set out to ask.")),
       locked && /* @__PURE__ */ figma.widget.h(AutoLayout, { direction: "vertical", width: "fill-parent", spacing: 6 }, list.map((r, i) => {
         const p = "P" + (i + 1);
@@ -261,10 +295,11 @@
             label: RESULT_TEXT[res],
             on: r === res,
             tone: RESULT_TONE[res],
+            tooltip: r === res ? "Click again to clear" : void 0,
             onClick: () => setResult(p, res)
           }
         )));
-      }), /* @__PURE__ */ figma.widget.h(Text, { fontFamily: FONT, fontSize: 12, fill: C.secondary }, `${t.recorded} of ${rows} recorded \xB7 Pass ${t.pass} \xB7 With help ${t.help} \xB7 Fail ${t.fail}${t.noshow ? ` \xB7 No-show ${t.noshow}` : ""}`)),
+      }), /* @__PURE__ */ figma.widget.h(AutoLayout, { spacing: 8, verticalAlignItems: "center" }, rows < MAX_ROWS ? /* @__PURE__ */ figma.widget.h(SmallButton, { label: "+ Add participant", onClick: () => setRows(rows + 1) }) : null, rows > 1 && list[rows - 1] === void 0 ? /* @__PURE__ */ figma.widget.h(SmallButton, { label: `Remove P${rows}`, tooltip: "Only an empty last row can be removed", onClick: () => setRows(rows - 1) }) : null), /* @__PURE__ */ figma.widget.h(Text, { fontFamily: FONT, fontSize: 12, fill: C.secondary }, `${t.recorded} of ${rows} recorded \xB7 Pass ${t.pass} \xB7 With help ${t.help} \xB7 Fail ${t.fail}${t.noshow ? ` \xB7 No-show ${t.noshow}` : ""}`)),
       locked && kind === "check" && /* @__PURE__ */ figma.widget.h(
         AutoLayout,
         {
@@ -283,6 +318,13 @@
       locked && t.recorded > 0 && /* @__PURE__ */ figma.widget.h(Button, { label: figma.editorType === "figjam" ? "Post result as sticky" : "Post result as card", secondary: true, onClick: postSticky })
     );
   }
+  var MAX_ROWS = 40;
+  function errFrame(on) {
+    return on ? { stroke: C.danger, strokeWidth: 2 } : {};
+  }
+  function FieldError(props) {
+    return /* @__PURE__ */ figma.widget.h(Text, { fontFamily: FONT, fontSize: 12, fontWeight: 600, fill: C.danger, width: "fill-parent" }, "\u2715 " + props.text);
+  }
   function CheckSetup(props) {
     const { locked, p, decision, set } = props;
     if (locked) return /* @__PURE__ */ figma.widget.h(AutoLayout, { direction: "vertical", width: "fill-parent", spacing: 4 }, /* @__PURE__ */ figma.widget.h(Label, { text: "PREDICTED" }), /* @__PURE__ */ figma.widget.h(Text, { fontFamily: FONT, fontSize: 15, fill: C.text, width: "fill-parent" }, predictionSentence(p)), decision ? /* @__PURE__ */ figma.widget.h(Text, { fontFamily: FONT, fontSize: 13, fill: C.secondary, width: "fill-parent" }, "If not met: " + decision) : null);
@@ -298,7 +340,7 @@
     ), /* @__PURE__ */ figma.widget.h(Stepper, { value: p.threshold, min: 0, max: p.planned, onChange: set.setThreshold, label: "people" }), /* @__PURE__ */ figma.widget.h(Text, { fontFamily: FONT, fontSize: 14, fill: C.text }, "of"), /* @__PURE__ */ figma.widget.h(Stepper, { value: p.planned, min: 1, max: 20, onChange: (n) => {
       set.setPlanned(n);
       if (p.threshold > n) set.setThreshold(n);
-    }, label: "participants" })), /* @__PURE__ */ figma.widget.h(AutoLayout, { width: "fill-parent", spacing: 6, wrap: true }, MEASURES.map((m) => /* @__PURE__ */ figma.widget.h(Chip, { key: m, label: MEASURE_TEXT[m], on: p.measure === m, tone: [C.accent, C.accentSubtle], onClick: () => set.setMeasure(m) }))), /* @__PURE__ */ figma.widget.h(Text, { fontFamily: FONT, fontSize: 13, fill: C.secondary, width: "fill-parent" }, "Reads: " + predictionSentence(p)), /* @__PURE__ */ figma.widget.h(
+    }, label: "participants" })), props.error ? /* @__PURE__ */ figma.widget.h(FieldError, { text: props.error }) : null, /* @__PURE__ */ figma.widget.h(AutoLayout, { width: "fill-parent", spacing: 6, wrap: true }, MEASURES.map((m) => /* @__PURE__ */ figma.widget.h(Chip, { key: m, label: MEASURE_TEXT[m], on: p.measure === m, tone: [C.accent, C.accentSubtle], onClick: () => set.setMeasure(m) }))), /* @__PURE__ */ figma.widget.h(Text, { fontFamily: FONT, fontSize: 13, fill: C.secondary, width: "fill-parent" }, "Reads: " + predictionSentence(p)), /* @__PURE__ */ figma.widget.h(
       Input,
       {
         value: decision,
@@ -326,9 +368,9 @@
         fill: C.text,
         width: "fill-parent",
         inputBehavior: "wrap",
-        inputFrameProps: { fill: C.surface, cornerRadius: 8, padding: { horizontal: 12, vertical: 8 } }
+        inputFrameProps: __spreadValues({ fill: C.surface, cornerRadius: 8, padding: { horizontal: 12, vertical: 8 } }, errFrame(props.error))
       }
-    ));
+    ), props.error ? /* @__PURE__ */ figma.widget.h(FieldError, { text: "Write the question you want this task to answer, then lock." }) : null);
   }
   function Label(props) {
     return /* @__PURE__ */ figma.widget.h(Text, { fontFamily: FONT, fontSize: 11, fontWeight: 600, letterSpacing: 0.6, fill: C.secondary }, props.text);
@@ -344,7 +386,7 @@
         padding: { horizontal: 10, vertical: 6 },
         cornerRadius: 8,
         fill: props.on ? bg : C.canvas,
-        stroke: props.on ? fg : C.subtle,
+        stroke: props.on ? fg : C.border,
         strokeWidth: 1,
         onClick: props.onClick,
         tooltip: props.tooltip,
@@ -387,6 +429,22 @@
         onClick: props.onClick
       },
       /* @__PURE__ */ figma.widget.h(Text, { fontFamily: FONT, fontSize: 14, fontWeight: 600, fill: props.secondary ? C.text : C.onAccent }, props.label)
+    );
+  }
+  function SmallButton(props) {
+    return /* @__PURE__ */ figma.widget.h(
+      AutoLayout,
+      {
+        padding: { horizontal: 10, vertical: 6 },
+        cornerRadius: 8,
+        fill: C.canvas,
+        stroke: C.border,
+        strokeWidth: 1,
+        hoverStyle: { fill: C.surface },
+        onClick: props.onClick,
+        tooltip: props.tooltip
+      },
+      /* @__PURE__ */ figma.widget.h(Text, { fontFamily: FONT, fontSize: 12, fontWeight: 600, fill: C.text }, props.label)
     );
   }
   async function stickyNode(text) {

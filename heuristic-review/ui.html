@@ -5,20 +5,30 @@
     --success: #15803D; --success-subtle: #DCFCE7;
     --bg: var(--figma-color-bg, #fff); --bg2: var(--figma-color-bg-secondary, #F7F7F8); --text: var(--figma-color-text, #18181B);
     --text2: var(--figma-color-text-secondary, #52525B); --border: var(--figma-color-border, #E1E1E5); --strong: var(--figma-color-border-strong, #71717A);
+    --accent-fill: #4F46E5; --accent-fill-hover: #4338CA; --danger-fill: #B91C1C;
+  }
+  /* Figma's light secondary-text token is rgba(0,0,0,.5): 3.9:1 on white, too low for 11-12 px text. #616161 is 6.2:1. */
+  html.figma-light { --text2: #616161; }
+  /* The fixed indigo and reds are about 2.2:1 on Figma's dark #2c2c2c. Text uses light tints (5:1 or more);
+     solid fills (--accent-fill, --danger-fill) keep the dark shades behind white text. */
+  html.figma-dark {
+    --accent: #a5b4fc; --accent-subtle: rgba(165,180,252,.16); --danger: #fca5a5; --danger-subtle: rgba(248,113,113,.18);
+    --warning: #fcd34d; --warning-subtle: rgba(252,211,77,.16); --success: #86efac; --success-subtle: rgba(134,239,172,.16);
   }
   * { box-sizing: border-box; }
   body { margin: 0; font: 12px/1.45 Inter, system-ui, sans-serif; color: var(--text); background: var(--bg); }
   button, select, textarea, input { font: inherit; color: inherit; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  header { padding: 12px 14px 0; display: flex; align-items: center; gap: 8px; }
+  header { padding: 12px 14px 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   h1 { font-size: 13px; margin: 0; flex: 1; }
   .seg { display: inline-flex; border: 1px solid var(--strong); border-radius: 6px; overflow: hidden; }
   .seg button { border: 0; background: var(--bg); padding: 4px 10px; cursor: pointer; }
   .seg button[aria-pressed="true"] { background: var(--accent-subtle); color: var(--accent); font-weight: 600; box-shadow: inset 0 0 0 1px var(--accent); }
   .banner { margin: 10px 14px 0; padding: 8px 10px; border-radius: 8px; background: var(--bg2); color: var(--text2); }
   .banner b { color: var(--text); }
-  [role="tablist"] { display: flex; gap: 2px; padding: 10px 14px 0; border-bottom: 1px solid var(--border); }
+  [role="tablist"] { display: flex; flex-wrap: wrap; gap: 2px; padding: 10px 14px 0; border-bottom: 1px solid var(--border); }
   [role="tab"] { border: 0; background: none; padding: 7px 8px 9px; cursor: pointer; color: var(--text2); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  [role="tab"]:hover { color: var(--text); }
   [role="tab"][aria-selected="true"] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
   [role="tabpanel"] { padding: 14px; }
   [role="tabpanel"][hidden] { display: none; }
@@ -28,14 +38,20 @@
   textarea { resize: vertical; min-height: 52px; }
   .sel { padding: 8px 10px; border-radius: 8px; background: var(--bg2); }
   .sel.ok { background: var(--accent-subtle); color: var(--text); }
-  .sevs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .sevs { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 4px; }
   .sevs button { border: 1px solid var(--border); background: var(--bg); border-radius: 6px; padding: 6px 0; cursor: pointer; text-align: center; }
   .sevs button[aria-checked="true"] { border-color: var(--accent); background: var(--accent-subtle); color: var(--accent); font-weight: 700; }
   .sevs small { display: block; font-size: 10px; color: var(--text2); }
   .sevs button[aria-checked="true"] small { color: var(--accent); }
   .def { margin-top: 6px; color: var(--text2); min-height: 34px; }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 6px; padding: 7px 12px; cursor: pointer; border: 1px solid var(--strong); background: var(--bg); }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; font-weight: 600; }
+  .btn.danger { background: var(--danger-fill); border-color: var(--danger-fill); color: #fff; font-weight: 600; }
+  .btn:not(:disabled):hover { background: var(--bg2); }
+  .btn.primary:not(:disabled):hover { background: var(--accent-fill-hover); }
+  .btn.danger:not(:disabled):hover { background: #991B1B; }
+  .btn.link:not(:disabled):hover { background: none; text-decoration: underline; }
+  .sevs button:hover { border-color: var(--strong); }
   .btn.small { padding: 3px 8px; }
   .btn.link { border: 0; background: none; color: var(--accent); padding: 2px 4px; }
   .btn:disabled { opacity: .45; cursor: not-allowed; }
@@ -49,7 +65,7 @@
   .item .top { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; flex-wrap: wrap; }
   .pill { display: inline-block; border-radius: 999px; padding: 1px 7px; font-size: 11px; font-weight: 600; background: var(--bg2); color: var(--text2); }
   .s0, .s1 { background: var(--bg2); color: var(--text2); } .s2 { background: var(--warning-subtle); color: var(--warning); }
-  .s3 { background: var(--danger-subtle); color: var(--danger); } .s4 { background: var(--danger); color: #fff; }
+  .s3 { background: var(--danger-subtle); color: var(--danger); } .s4 { background: var(--danger-fill); color: #fff; }
   .meta { color: var(--text2); margin-top: 4px; }
   .actions { display: flex; gap: 4px; margin-top: 6px; }
   .group { border: 1px dashed var(--strong); border-radius: 8px; padding: 9px 10px; }
@@ -60,6 +76,14 @@
   .good { color: var(--success); }
   .empty { color: var(--text2); padding: 16px 0; text-align: center; }
   .export textarea { font: 11px/1.4 ui-monospace, Menlo, monospace; min-height: 90px; white-space: pre; }
+  .confirm { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px; padding: 6px 8px; border-radius: 6px; background: var(--danger-subtle); }
+  .confirm.neutral { background: var(--bg2); display: block; }
+  .confirm p { margin: 0 0 6px; }
+  .field-err { color: var(--danger); margin: 4px 0 0; font-weight: 600; }
+  .field-err:empty { display: none; }
+  textarea[aria-invalid="true"] { border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+  #err { background: var(--danger-subtle); color: var(--text); }
+  #err p { margin: 0 0 6px; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
 </style>
@@ -71,7 +95,8 @@
   </div>
 </header>
 <div class="banner" id="banner" aria-live="polite">Starting…</div>
-<div class="banner" id="err" role="alert" hidden style="background:var(--danger-subtle);color:var(--danger);white-space:pre-wrap;font-size:11px"></div>
+<div class="banner" id="err" role="alert" hidden></div>
+<div class="sr" id="live" aria-live="polite"></div>
 
 <div role="tablist" aria-label="Sections">
   <button role="tab" id="t-add" aria-controls="p-add" aria-selected="true">Add</button>
@@ -86,13 +111,15 @@
     <label for="h">Heuristic</label>
     <select id="h"></select>
     <div class="label" id="sev-label">Severity</div>
-    <div class="sevs" role="radiogroup" aria-labelledby="sev-label" id="sevs"></div>
+    <div class="sevs" role="radiogroup" aria-labelledby="sev-label" aria-describedby="def" id="sevs"></div>
     <div class="def" id="def"></div>
     <label for="problem">Problem <span class="hint">what happens and to whom</span></label>
-    <textarea id="problem" placeholder="End date can be set before the start date; the error only shows after submit."></textarea>
+    <textarea id="problem" aria-describedby="problem-err" placeholder="End date can be set before the start date; the error only shows after submit."></textarea>
+    <p class="field-err" id="problem-err"></p>
     <label for="fix">Fix idea <span class="hint">optional</span></label>
     <textarea id="fix" placeholder="One range picker. An earlier second click becomes the new start date."></textarea>
-    <button class="btn primary full" id="add" type="submit" disabled>Add finding</button>
+    <button class="btn primary full" id="add" type="submit" aria-describedby="add-err">Add finding</button>
+    <p class="field-err" id="add-err" aria-live="polite"></p>
     <p class="hint" style="margin:6px 0 0">⌘/Ctrl + Enter adds it. One finding per problem.</p>
   </form>
 </section>
@@ -105,6 +132,9 @@
 const $ = s => document.querySelector(s);
 const send = m => parent.postMessage({ pluginMessage: m }, '*');
 let V = null, sev = 2, focusId = null, editing = null;
+// In-panel confirmations. Figma's plugin iframe can't be trusted to show confirm(): without allow-modals it returns false silently.
+let pendingDel = null, pendingReveal = false, focusAfter = null;
+const say = t => { $('#live').textContent = ''; setTimeout(() => ($('#live').textContent = t), 50); };
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
 // ---------- tabs (arrow keys move between tabs) ----------
@@ -140,13 +170,21 @@ function renderSev() {
   $('#def').textContent = V.severity[sev].def;
 }
 function canAdd() { return V && V.selection.ok && $('#problem').value.trim(); }
-function syncAdd() { $('#add').disabled = !canAdd(); }
+// Add stays enabled; pressing it with something missing says what is missing, next to the thing to fix.
+function syncAdd() {
+  if ($('#problem').value.trim()) { $('#problem').removeAttribute('aria-invalid'); $('#problem-err').textContent = ''; }
+  if (V && V.selection.ok) $('#add-err').textContent = '';
+}
 $('#problem').oninput = syncAdd;
 $('#add-form').onsubmit = e => {
   e.preventDefault();
-  if (!canAdd()) return;
+  if (!V) return;
+  if (!$('#problem').value.trim()) {
+    $('#problem').setAttribute('aria-invalid', 'true'); $('#problem-err').textContent = 'Describe the problem first.'; $('#problem').focus(); return;
+  }
+  if (!V.selection.ok) { $('#add-err').textContent = 'Select the layer this finding is about on the canvas first. ' + (V.selection.reason || ''); return; }
   send({ type: 'add', heuristic: +$('#h').value, severity: sev, problem: $('#problem').value, fix: $('#fix').value });
-  $('#problem').value = ''; $('#fix').value = ''; syncAdd(); $('#problem').focus();
+  $('#problem').value = ''; $('#fix').value = ''; syncAdd(); $('#problem').focus(); say('Finding added.');
 };
 document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !$('#p-add').hidden) $('#add-form').requestSubmit(); });
 
@@ -185,7 +223,8 @@ function render() {
   if (!editing && !typing) {
     const key = inFindings && a.tagName === 'BUTTON' ? focusSelector(a) : null;
     renderFindings();
-    if (key) { const el = $('#p-findings').querySelector(key); if (el) el.focus(); }
+    if (focusAfter) { const el = $('#p-findings').querySelector(focusAfter) || $('#t-findings'); focusAfter = null; el.focus(); }
+    else if (key) { const el = $('#p-findings').querySelector(key); if (el) el.focus(); }
   }
   renderCoverage(); renderExport();
 }
@@ -195,7 +234,8 @@ function focusSelector(el) {
   if (el.id) return '#' + CSS.escape(el.id);
   const parentRR = el.closest('[data-rr]');
   if (parentRR) return `[data-rr="${parentRR.dataset.rr}"] [data-n="${el.dataset.n}"]`;
-  for (const k of ['goto', 'edit', 'del', 'resolve']) if (el.dataset[k]) return `[data-${k}="${el.dataset[k]}"]`;
+  if (el.dataset.resolve) return `[data-resolve="${el.dataset.resolve}"][data-sev="${el.dataset.sev}"]`;
+  for (const k of ['goto', 'edit', 'del', 'delyes', 'delno']) if (el.dataset[k]) return `[data-${k}="${el.dataset[k]}"]`;
   return null;
 }
 
@@ -204,11 +244,13 @@ function findingHTML(f) {
   const unresolved = f.rerate !== null && f.rerate !== f.severity;
   return `<div class="item${f.id === focusId ? ' focus' : ''}" id="f-${f.id}">
     <div class="top"><span class="pill">H${f.heuristic}</span>${pill(f.severity)}<span class="hint">${esc(V.heuristics[f.heuristic - 1])}</span></div>
-    <div>${esc(f.problem)}</div>
+    <div id="fp-${f.id}">${esc(f.problem)}</div>
     ${f.fix ? `<div class="meta">Fix: ${esc(f.fix)}</div>` : ''}
     <div class="meta">${esc(f.layerName)}${V.settings.mode === 'team' ? ` · ${esc(f.by.name)}` : ''}${f.onThisPage ? '' : ' · other page'}</div>
-    ${unresolved ? `<div class="meta"><b>You rated ${f.severity}, then ${f.rerate}.</b> Which holds? <button class="btn small" data-resolve="${f.id}" data-sev="${f.severity}">Keep ${f.severity}</button> <button class="btn small" data-resolve="${f.id}" data-sev="${f.rerate}">Keep ${f.rerate}</button></div>` : ''}
-    <div class="actions"><button class="btn link" data-goto="${f.id}">Go to layer</button>${f.own ? `<button class="btn link" data-edit="${f.id}">Edit</button><button class="btn link" data-del="${f.id}">Delete</button>` : ''}</div>
+    ${unresolved ? `<div class="meta"><b>You rated ${f.severity}, then ${f.rerate}.</b> Which holds? <button class="btn small" data-resolve="${f.id}" data-sev="${f.severity}" aria-describedby="fp-${f.id}">Keep ${f.severity}</button> <button class="btn small" data-resolve="${f.id}" data-sev="${f.rerate}" aria-describedby="fp-${f.id}">Keep ${f.rerate}</button></div>` : ''}
+    ${pendingDel === f.id
+      ? `<div class="confirm" role="group" aria-label="Delete this finding?" data-confirm="${f.id}"><span>Delete this finding? <span class="sr">${esc(f.problem)}</span></span><button class="btn small danger" data-delyes="${f.id}">Delete</button><button class="btn small" data-delno="${f.id}">Keep it</button></div>`
+      : `<div class="actions"><button class="btn link" data-goto="${f.id}" aria-describedby="fp-${f.id}">Go to layer</button>${f.own ? `<button class="btn link" data-edit="${f.id}" aria-describedby="fp-${f.id}">Edit</button><button class="btn link" data-del="${f.id}" aria-describedby="fp-${f.id}">Delete</button>` : ''}</div>`}
   </div>`;
 }
 function editHTML(f) {
@@ -239,10 +281,11 @@ function renderFindings() {
   if (mine.length) h += `<button class="btn small" id="rr-start">Re-rate with fresh eyes</button>`;
   if (team && !revealed) {
     h += V.myDone ? `<button class="btn small" id="done" data-done="false">Reopen my pass</button>` : `<button class="btn small" id="done" data-done="true">My pass is done</button>`;
-    h += `<button class="btn small${V.team.ready ? ' primary' : ''}" id="reveal">${V.team.ready ? 'Reveal everyone’s findings' : 'Reveal now'}</button>`;
+    if (!pendingReveal) h += `<button class="btn small${V.team.ready ? ' primary' : ''}" id="reveal">${V.team.ready ? 'Reveal everyone’s findings' : 'Reveal now'}</button>`;
   }
   if (team && revealed) h += `<button class="btn small" id="hide">Hide again</button>`;
   h += '</div>';
+  if (team && !revealed && pendingReveal) h += `<div class="confirm neutral" role="group" aria-labelledby="rv-q"><p id="rv-q"><b>Not everyone has finished.</b> Once people see each other’s ratings, their ratings aren’t independent anymore.</p><div class="row"><button class="btn small primary" id="rv-no">Keep waiting</button><button class="btn small" id="rv-yes">Reveal anyway</button></div></div>`;
   if (team && !revealed && V.hiddenCount) h += `<p class="hint">${V.hiddenCount} finding${V.hiddenCount === 1 ? '' : 's'} by others are hidden until the reveal.</p>`;
 
   // possible duplicates
@@ -253,8 +296,8 @@ function renderFindings() {
       const agreed = V.settings.agreed[g.key];
       h += `<div class="group"><div class="top row"><b>${esc(g.screenName)} · H${g.heuristic}</b><span class="hint">rated ${g.ratings.join(', ')}${g.evaluators > 1 ? ` by ${g.evaluators} people` : ''}</span>${g.spread >= 2 ? '<span class="discuss">Discuss</span>' : ''}</div>
         <div class="meta">${g.findings.map(f => '· ' + esc(f.problem)).join('<br>')}</div>
-        <div class="row" style="margin-top:6px"><label style="margin:0;font-weight:400"><input type="checkbox" data-merge="${g.key}"${merged ? ' checked' : ''}> Same problem: count once</label>
-        ${merged ? `<label style="margin:0;font-weight:400">Agreed severity <select data-agree="${g.key}" style="width:auto">${V.severity.map(x => `<option value="${x.n}"${(agreed ?? g.median) === x.n ? ' selected' : ''}>${x.n} ${x.name}</option>`).join('')}</select></label>` : ''}</div></div>`;
+        <div class="row" style="margin-top:6px"><label style="margin:0;font-weight:400"><input type="checkbox" data-merge="${g.key}"${merged ? ' checked' : ''} aria-label="Same problem: count ${esc(g.screenName)} H${g.heuristic} once"> Same problem: count once</label>
+        ${merged ? `<label style="margin:0;font-weight:400">Agreed severity <select data-agree="${g.key}" style="width:auto" aria-label="Agreed severity for ${esc(g.screenName)} H${g.heuristic}">${V.severity.map(x => `<option value="${x.n}"${(agreed ?? g.median) === x.n ? ' selected' : ''}>${x.n} ${x.name}</option>`).join('')}</select></label>` : ''}</div></div>`;
     }
     h += '</div>';
   }
@@ -271,7 +314,16 @@ function renderFindings() {
 
   const on = (sel, fn) => p.querySelectorAll(sel).forEach(el => (el.onclick = () => fn(el)));
   on('[data-goto]', el => { focusId = el.dataset.goto; send({ type: 'goto', id: el.dataset.goto }); });
-  on('[data-del]', el => { if (confirm('Delete this finding?')) send({ type: 'delete', id: el.dataset.del }); });
+  on('[data-del]', el => { pendingDel = el.dataset.del; renderFindings(); p.querySelector(`[data-delno="${pendingDel}"]`).focus(); });
+  on('[data-delno]', el => { const id = el.dataset.delno; pendingDel = null; renderFindings(); p.querySelector(`[data-del="${id}"]`).focus(); });
+  on('[data-delyes]', el => {
+    const id = el.dataset.delyes, ids = [...p.querySelectorAll('[data-goto]')].map(b => b.dataset.goto), i = ids.indexOf(id);
+    const next = ids[i + 1] || ids[i - 1];
+    focusAfter = next ? `[data-goto="${next}"]` : null; pendingDel = null;
+    if (!next) $('#t-findings').focus();
+    send({ type: 'delete', id }); say('Finding deleted.');
+  });
+  p.querySelectorAll('[data-confirm]').forEach(g => (g.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); g.querySelector('[data-delno]').click(); } }));
   on('[data-edit]', el => { editing = el.dataset.edit; renderFindings(); });
   on('[data-cancel]', () => { editing = null; renderFindings(); });
   on('[data-resolve]', el => send({ type: 'resolve', id: el.dataset.resolve, severity: +el.dataset.sev }));
@@ -286,7 +338,13 @@ function renderFindings() {
   }
   if ($('#rr-start')) $('#rr-start').onclick = () => send({ type: 'rerateStart' });
   if ($('#done')) $('#done').onclick = () => send({ type: 'done', done: $('#done').dataset.done === 'true' });
-  if ($('#reveal')) $('#reveal').onclick = () => { if (V.team.ready || confirm('Not everyone has finished. Reveal anyway? Once people see each other’s ratings, their ratings aren’t independent anymore.')) send({ type: 'reveal' }); };
+  if ($('#reveal')) $('#reveal').onclick = () => { if (V.team.ready) { send({ type: 'reveal' }); return; } pendingReveal = true; renderFindings(); $('#rv-no').focus(); };
+  if ($('#rv-no')) {
+    const stop = () => { pendingReveal = false; renderFindings(); $('#reveal').focus(); };
+    $('#rv-no').onclick = stop;
+    $('#rv-yes').onclick = () => { pendingReveal = false; send({ type: 'reveal' }); focusAfter = '#hide'; };
+    $('#rv-no').parentElement.parentElement.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); stop(); } };
+  }
   if ($('#hide')) $('#hide').onclick = () => send({ type: 'hide' });
   p.querySelectorAll('[data-merge]').forEach(el => (el.onchange = () => send({ type: 'merge', key: el.dataset.merge, merged: el.checked })));
   p.querySelectorAll('[data-agree]').forEach(el => (el.onchange = () => send({ type: 'agree', key: el.dataset.agree, severity: +el.value })));
@@ -328,7 +386,15 @@ let ready = false;
 window.onerror = (msg, src, line, col, err) => showError('Panel', (err && err.stack) || `${msg} (line ${line})`);
 function showError(where, msg) {
   const el = $('#err'); el.hidden = false;
-  el.textContent = `Something went wrong (${where}). Please send this to the plugin's author:\n${msg}`;
+  const what = where === 'Panel' ? 'in the panel' : where ? 'while ' + String(where).toLowerCase() : '';
+  el.innerHTML = `<p><b>Something went wrong ${esc(what)}.</b> That last change may not have been saved. Try it again; if it keeps happening, close and reopen the plugin.</p>
+    <div class="row"><button class="btn small" id="err-copy">Copy details</button><button class="btn small" id="err-close">Dismiss</button></div>
+    <span class="sr">Details for a bug report are copied by the Copy details button.</span>`;
+  $('#err-copy').onclick = () => {
+    const t = document.createElement('textarea'); t.value = `Heuristic Review error (${where})\n${msg}`; t.setAttribute('aria-hidden', 'true'); t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); say('Error details copied.');
+  };
+  $('#err-close').onclick = () => { el.hidden = true; };
 }
 onmessage = e => {
   const m = e.data.pluginMessage;

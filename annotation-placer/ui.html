@@ -1,29 +1,39 @@
 <style>
   :root { color-scheme: light dark; }
+  /* Figma's light secondary-text token (rgba(0,0,0,.5)) is 3.9:1 on white, too low for 12 px text. #616161 is 6.2:1. */
+  :root { --text2: var(--figma-color-text-secondary, #616161); }
+  /* Figma's light danger (#dc3412) is 4.2:1 on the grey status box, and its success green (#009951) is 3.6:1 on white. */
+  :root { --danger-text: var(--figma-color-text-danger, #b42318); --success-text: var(--figma-color-text-success, #067647); }
+  html.figma-light { --text2: #616161; --danger-text: #b42318; --success-text: #067647; }
+  /* White on Figma's brand blue is 3.0:1 (light) and 3.5:1 (dark). This fixed blue is 6.4:1 behind white text in both themes. */
+  :root { --fill: #0B5CC0; --fill-hover: #094C9F; }
   * { box-sizing: border-box; }
   body { margin: 0; padding: 16px; font: 12px/16px Inter, system-ui, sans-serif; color: var(--figma-color-text); background: var(--figma-color-bg); }
   h1 { font-size: 13px; line-height: 20px; margin: 0 0 4px; }
-  p.hint { margin: 0 0 12px; color: var(--figma-color-text-secondary); }
+  p.hint { margin: 0 0 12px; color: var(--text2); }
   fieldset { border: 0; padding: 0; margin: 0 0 12px; }
   legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
-  .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  /* auto-fit: two columns at 100%, one column at 200% zoom (no sideways scrolling). */
+  .kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 4px; }
+  .ksub { font-weight: 600; color: var(--text2); margin: 8px 0 2px; }
+  .ksub:first-of-type { margin-top: 0; }
+  input[type="radio"], input[type="checkbox"] { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--fill); }
   .kinds label { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 6px; border-radius: 6px; cursor: pointer; }
   .kinds label:hover { background: var(--figma-color-bg-hover); }
   .swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
-  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
   .row label { min-width: 72px; }
   select, input[type="text"] { flex: 1; min-height: 28px; padding: 4px 8px; font: inherit; color: inherit; background: var(--figma-color-bg); border: 1px solid var(--figma-color-border-strong); border-radius: 6px; }
   .check { display: flex; align-items: center; gap: 8px; min-height: 28px; margin-bottom: 8px; cursor: pointer; }
   button { min-height: 32px; padding: 0 12px; font: inherit; font-weight: 500; border-radius: 6px; border: 1px solid var(--figma-color-border-strong); background: var(--figma-color-bg); color: var(--figma-color-text); cursor: pointer; }
-  button.primary { width: 100%; background: var(--figma-color-bg-brand); color: var(--figma-color-text-onbrand); border-color: transparent; }
+  button.primary { width: 100%; background: var(--fill); color: #fff; border-color: transparent; }
   button:hover { background: var(--figma-color-bg-hover); }
-  button.primary:hover { background: var(--figma-color-bg-brand-hover); }
+  button.primary:hover { background: var(--fill-hover); }
   button[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
   :focus-visible { outline: 2px solid var(--figma-color-border-brand-strong); outline-offset: 2px; }
-  .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; }
-  .tools .wide { grid-column: span 2; }
-  #status { margin-top: 12px; min-height: 32px; padding: 8px; border-radius: 6px; background: var(--figma-color-bg-secondary); color: var(--figma-color-text-secondary); }
-  #status.error { color: var(--figma-color-text-danger); }
+  .tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px; margin-top: 12px; }
+  #status { margin-top: 12px; min-height: 32px; padding: 8px; border-radius: 6px; background: var(--figma-color-bg-secondary); color: var(--text2); }
+  #status.error { color: var(--danger-text); }
   .hidden { display: none; }
   hr { border: 0; border-top: 1px solid var(--figma-color-border); margin: 14px 0 10px; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -35,16 +45,24 @@
 
   <fieldset>
     <legend>Annotation kind</legend>
-    <div class="kinds" id="kinds">
-      <label><input type="radio" name="kind" value="focus" checked><span class="swatch" style="background:#a21caf"></span>Focus stop</label>
-      <label><input type="radio" name="kind" value="skip"><span class="swatch" style="background:#a21caf"></span>Skip link</label>
-      <label><input type="radio" name="kind" value="trap"><span class="swatch" style="background:#a21caf"></span>Focus trap</label>
-      <label><input type="radio" name="kind" value="nrs"><span class="swatch" style="background:#1d4ed8"></span>Name/role/state</label>
-      <label><input type="radio" name="kind" value="heading"><span class="swatch" style="background:#0f766e"></span>Heading</label>
-      <label><input type="radio" name="kind" value="landmark"><span class="swatch" style="background:#0f766e"></span>Landmark</label>
-      <label><input type="radio" name="kind" value="image"><span class="swatch" style="background:#c2410c"></span>Image / alt</label>
-      <label><input type="radio" name="kind" value="live"><span class="swatch" style="background:#15803d"></span>Live region</label>
-      <label><input type="radio" name="kind" value="motion"><span class="swatch" style="background:#92400e"></span>Motion</label>
+    <!-- Grouped by what the annotation is about. The swatch is the pin's colour on the canvas, not the grouping. -->
+    <div class="ksub" id="kg-key">Keyboard</div>
+    <div class="kinds" role="group" aria-labelledby="kg-key">
+      <label><input type="radio" name="kind" value="focus" checked><span class="swatch" style="background:#a21caf" aria-hidden="true"></span>Focus stop</label>
+      <label><input type="radio" name="kind" value="skip"><span class="swatch" style="background:#a21caf" aria-hidden="true"></span>Skip link</label>
+      <label><input type="radio" name="kind" value="trap"><span class="swatch" style="background:#a21caf" aria-hidden="true"></span>Focus trap</label>
+    </div>
+    <div class="ksub" id="kg-sem">Structure and names</div>
+    <div class="kinds" role="group" aria-labelledby="kg-sem">
+      <label><input type="radio" name="kind" value="nrs"><span class="swatch" style="background:#1d4ed8" aria-hidden="true"></span>Name/role/state</label>
+      <label><input type="radio" name="kind" value="heading"><span class="swatch" style="background:#0f766e" aria-hidden="true"></span>Heading</label>
+      <label><input type="radio" name="kind" value="landmark"><span class="swatch" style="background:#0f766e" aria-hidden="true"></span>Landmark</label>
+      <label><input type="radio" name="kind" value="live"><span class="swatch" style="background:#15803d" aria-hidden="true"></span>Live region</label>
+    </div>
+    <div class="ksub" id="kg-media">Images and motion</div>
+    <div class="kinds" role="group" aria-labelledby="kg-media">
+      <label><input type="radio" name="kind" value="image"><span class="swatch" style="background:#c2410c" aria-hidden="true"></span>Image / alt</label>
+      <label><input type="radio" name="kind" value="motion"><span class="swatch" style="background:#92400e" aria-hidden="true"></span>Motion</label>
     </div>
   </fieldset>
 
@@ -78,7 +96,7 @@
   <hr>
   <div class="tools" role="group" aria-label="Maintenance">
     <button id="renumber">Renumber focus</button>
-    <button id="refresh">Follow layers</button>
+    <button id="refresh">Move pins to their layers</button>
     <button id="clearSel">Remove selected</button>
     <button id="clearAll">Remove all on page</button>
   </div>
