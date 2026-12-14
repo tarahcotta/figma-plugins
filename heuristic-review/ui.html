@@ -1,0 +1,334 @@
+<!-- Heuristic Review panel. Renders the view the main thread sends; every change goes back as a message. -->
+<style>
+  :root {
+    --accent: #4F46E5; --accent-subtle: #E0E7FF; --danger: #B91C1C; --danger-subtle: #FEE2E2; --warning: #92400E; --warning-subtle: #FEF3C7;
+    --success: #15803D; --success-subtle: #DCFCE7;
+    --bg: var(--figma-color-bg, #fff); --bg2: var(--figma-color-bg-secondary, #F7F7F8); --text: var(--figma-color-text, #18181B);
+    --text2: var(--figma-color-text-secondary, #52525B); --border: var(--figma-color-border, #E1E1E5); --strong: var(--figma-color-border-strong, #71717A);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 12px/1.45 Inter, system-ui, sans-serif; color: var(--text); background: var(--bg); }
+  button, select, textarea, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  header { padding: 12px 14px 0; display: flex; align-items: center; gap: 8px; }
+  h1 { font-size: 13px; margin: 0; flex: 1; }
+  .seg { display: inline-flex; border: 1px solid var(--strong); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; background: var(--bg); padding: 4px 10px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--accent-subtle); color: var(--accent); font-weight: 600; box-shadow: inset 0 0 0 1px var(--accent); }
+  .banner { margin: 10px 14px 0; padding: 8px 10px; border-radius: 8px; background: var(--bg2); color: var(--text2); }
+  .banner b { color: var(--text); }
+  [role="tablist"] { display: flex; gap: 2px; padding: 10px 14px 0; border-bottom: 1px solid var(--border); }
+  [role="tab"] { border: 0; background: none; padding: 7px 8px 9px; cursor: pointer; color: var(--text2); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  [role="tab"][aria-selected="true"] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+  [role="tabpanel"] { padding: 14px; }
+  [role="tabpanel"][hidden] { display: none; }
+  label, .label { display: block; font-weight: 600; margin: 12px 0 4px; }
+  .hint { color: var(--text2); font-weight: 400; }
+  select, textarea { width: 100%; border: 1px solid var(--strong); border-radius: 6px; background: var(--bg); padding: 6px 8px; }
+  textarea { resize: vertical; min-height: 52px; }
+  .sel { padding: 8px 10px; border-radius: 8px; background: var(--bg2); }
+  .sel.ok { background: var(--accent-subtle); color: var(--text); }
+  .sevs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .sevs button { border: 1px solid var(--border); background: var(--bg); border-radius: 6px; padding: 6px 0; cursor: pointer; text-align: center; }
+  .sevs button[aria-checked="true"] { border-color: var(--accent); background: var(--accent-subtle); color: var(--accent); font-weight: 700; }
+  .sevs small { display: block; font-size: 10px; color: var(--text2); }
+  .sevs button[aria-checked="true"] small { color: var(--accent); }
+  .def { margin-top: 6px; color: var(--text2); min-height: 34px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 6px; padding: 7px 12px; cursor: pointer; border: 1px solid var(--strong); background: var(--bg); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn.small { padding: 3px 8px; }
+  .btn.link { border: 0; background: none; color: var(--accent); padding: 2px 4px; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .full { width: 100%; margin-top: 14px; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .screen { font-weight: 600; margin: 14px 0 6px; display: flex; justify-content: space-between; }
+  .screen:first-child { margin-top: 0; }
+  .item { border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; }
+  .item.focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .item .top { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; flex-wrap: wrap; }
+  .pill { display: inline-block; border-radius: 999px; padding: 1px 7px; font-size: 11px; font-weight: 600; background: var(--bg2); color: var(--text2); }
+  .s0, .s1 { background: var(--bg2); color: var(--text2); } .s2 { background: var(--warning-subtle); color: var(--warning); }
+  .s3 { background: var(--danger-subtle); color: var(--danger); } .s4 { background: var(--danger); color: #fff; }
+  .meta { color: var(--text2); margin-top: 4px; }
+  .actions { display: flex; gap: 4px; margin-top: 6px; }
+  .group { border: 1px dashed var(--strong); border-radius: 8px; padding: 9px 10px; }
+  .discuss { color: var(--danger); font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { border: 1px solid var(--border); border-radius: 999px; padding: 3px 9px; background: var(--bg); }
+  button.chip { cursor: pointer; }
+  .good { color: var(--success); }
+  .empty { color: var(--text2); padding: 16px 0; text-align: center; }
+  .export textarea { font: 11px/1.4 ui-monospace, Menlo, monospace; min-height: 90px; white-space: pre; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
+</style>
+
+<header>
+  <h1>Heuristic Review</h1>
+  <div class="seg" role="group" aria-label="Who is evaluating">
+    <button id="mode-solo" aria-pressed="true">Solo</button><button id="mode-team" aria-pressed="false">Team</button>
+  </div>
+</header>
+<div class="banner" id="banner" aria-live="polite"></div>
+
+<div role="tablist" aria-label="Sections">
+  <button role="tab" id="t-add" aria-controls="p-add" aria-selected="true">Add</button>
+  <button role="tab" id="t-findings" aria-controls="p-findings" aria-selected="false" tabindex="-1">Findings</button>
+  <button role="tab" id="t-coverage" aria-controls="p-coverage" aria-selected="false" tabindex="-1">Coverage</button>
+  <button role="tab" id="t-export" aria-controls="p-export" aria-selected="false" tabindex="-1">Export</button>
+</div>
+
+<section role="tabpanel" id="p-add" aria-labelledby="t-add">
+  <div class="sel" id="sel" aria-live="polite"></div>
+  <form id="add-form">
+    <label for="h">Heuristic</label>
+    <select id="h"></select>
+    <div class="label" id="sev-label">Severity</div>
+    <div class="sevs" role="radiogroup" aria-labelledby="sev-label" id="sevs"></div>
+    <div class="def" id="def"></div>
+    <label for="problem">Problem <span class="hint">what happens and to whom</span></label>
+    <textarea id="problem" placeholder="End date can be set before the start date; the error only shows after submit."></textarea>
+    <label for="fix">Fix idea <span class="hint">optional</span></label>
+    <textarea id="fix" placeholder="One range picker. An earlier second click becomes the new start date."></textarea>
+    <button class="btn primary full" id="add" type="submit" disabled>Add finding</button>
+    <p class="hint" style="margin:6px 0 0">⌘/Ctrl + Enter adds it. One finding per problem.</p>
+  </form>
+</section>
+
+<section role="tabpanel" id="p-findings" aria-labelledby="t-findings" hidden></section>
+<section role="tabpanel" id="p-coverage" aria-labelledby="t-coverage" hidden></section>
+<section role="tabpanel" id="p-export" aria-labelledby="t-export" hidden class="export"></section>
+
+<script>
+const $ = s => document.querySelector(s);
+const send = m => parent.postMessage({ pluginMessage: m }, '*');
+let V = null, sev = 2, focusId = null, editing = null;
+const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+// ---------- tabs (arrow keys move between tabs) ----------
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+function selectTab(t, focus) {
+  tabs.forEach(x => { const on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; $('#' + x.getAttribute('aria-controls')).hidden = !on; });
+  if (focus) t.focus();
+}
+tabs.forEach((t, i) => {
+  t.onclick = () => selectTab(t);
+  t.onkeydown = e => {
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (d) { e.preventDefault(); selectTab(tabs[(i + d + tabs.length) % tabs.length], true); }
+    if (e.key === 'Home') selectTab(tabs[0], true);
+    if (e.key === 'End') selectTab(tabs[tabs.length - 1], true);
+  };
+});
+
+// ---------- add form ----------
+function sevButtons(container, current, onPick, labelPrefix) {
+  container.innerHTML = V.severity.map(s => `<button type="button" role="radio" aria-checked="${s.n === current}" tabindex="${s.n === current ? 0 : -1}" data-n="${s.n}" aria-label="${labelPrefix || ''}${s.n} ${s.name}">${s.n}<small>${s.name}</small></button>`).join('');
+  const bs = [...container.querySelectorAll('button')];
+  bs.forEach((b, i) => {
+    b.onclick = () => onPick(+b.dataset.n);
+    b.onkeydown = e => {
+      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (d) { e.preventDefault(); const n = (i + d + bs.length) % bs.length; onPick(n); requestAnimationFrame(() => container.querySelectorAll('button')[n].focus()); }
+    };
+  });
+}
+function renderSev() {
+  sevButtons($('#sevs'), sev, n => { sev = n; renderSev(); });
+  $('#def').textContent = V.severity[sev].def;
+}
+function canAdd() { return V && V.selection.ok && $('#problem').value.trim(); }
+function syncAdd() { $('#add').disabled = !canAdd(); }
+$('#problem').oninput = syncAdd;
+$('#add-form').onsubmit = e => {
+  e.preventDefault();
+  if (!canAdd()) return;
+  send({ type: 'add', heuristic: +$('#h').value, severity: sev, problem: $('#problem').value, fix: $('#fix').value });
+  $('#problem').value = ''; $('#fix').value = ''; syncAdd(); $('#problem').focus();
+};
+document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !$('#p-add').hidden) $('#add-form').requestSubmit(); });
+
+$('#mode-solo').onclick = () => send({ type: 'mode', mode: 'solo' });
+$('#mode-team').onclick = () => send({ type: 'mode', mode: 'team' });
+
+// ---------- render ----------
+const pill = s => `<span class="pill s${s}">${s} ${V.severity[s].name}</span>`;
+const hname = h => `H${h} ${V.heuristics[h - 1]}`;
+
+function render() {
+  const s = V.settings, team = s.mode === 'team', revealed = !!s.revealedAt;
+  $('#mode-solo').setAttribute('aria-pressed', !team); $('#mode-team').setAttribute('aria-pressed', team);
+  // banner
+  let b = '';
+  if (!team) b = 'Solo: your findings show on the canvas as you add them.';
+  else if (!revealed) {
+    const people = V.team.people.map(p => `${esc(p.name)} ${p.done ? '✓ done' : `· ${p.count} finding${p.count === 1 ? '' : 's'}`}`).join(' · ') || 'No one has added findings yet';
+    b = `<b>Team, before the reveal.</b> You only see your own findings, and nothing is on the canvas. ${people}.`;
+  } else b = '<b>Team, revealed.</b> Everyone’s findings are visible. Check possible duplicates in Findings.';
+  $('#banner').innerHTML = b;
+  tabs[1].textContent = `Findings (${V.findings.length})`;
+
+  // add
+  if (!$('#h').options.length) $('#h').innerHTML = V.heuristics.map((n, i) => `<option value="${i + 1}">H${i + 1} ${esc(n)}</option>`).join('');
+  if (!$('#sevs').contains(document.activeElement)) renderSev();
+  const sel = V.selection;
+  $('#sel').className = 'sel' + (sel.ok ? ' ok' : '');
+  $('#sel').innerHTML = sel.ok ? `On <b>${esc(sel.layerName)}</b> in ${esc(sel.screenName)}` : esc(sel.reason);
+  syncAdd();
+  if (sel.pinFinding && sel.pinFinding !== focusId) { focusId = sel.pinFinding; selectTab(tabs[1]); }
+
+  // Don't redraw Findings while someone is typing in it; otherwise redraw and put focus back on the same control.
+  const a = document.activeElement, inFindings = $('#p-findings').contains(a);
+  const typing = inFindings && /^(TEXTAREA|SELECT|INPUT)$/.test(a.tagName);
+  if (!editing && !typing) {
+    const key = inFindings && a.tagName === 'BUTTON' ? focusSelector(a) : null;
+    renderFindings();
+    if (key) { const el = $('#p-findings').querySelector(key); if (el) el.focus(); }
+  }
+  renderCoverage(); renderExport();
+}
+
+// A selector that finds the same control after a redraw (by its data attributes or id).
+function focusSelector(el) {
+  if (el.id) return '#' + CSS.escape(el.id);
+  const parentRR = el.closest('[data-rr]');
+  if (parentRR) return `[data-rr="${parentRR.dataset.rr}"] [data-n="${el.dataset.n}"]`;
+  for (const k of ['goto', 'edit', 'del', 'resolve']) if (el.dataset[k]) return `[data-${k}="${el.dataset[k]}"]`;
+  return null;
+}
+
+function findingHTML(f) {
+  if (editing === f.id) return editHTML(f);
+  const unresolved = f.rerate !== null && f.rerate !== f.severity;
+  return `<div class="item${f.id === focusId ? ' focus' : ''}" id="f-${f.id}">
+    <div class="top"><span class="pill">H${f.heuristic}</span>${pill(f.severity)}<span class="hint">${esc(V.heuristics[f.heuristic - 1])}</span></div>
+    <div>${esc(f.problem)}</div>
+    ${f.fix ? `<div class="meta">Fix: ${esc(f.fix)}</div>` : ''}
+    <div class="meta">${esc(f.layerName)}${V.settings.mode === 'team' ? ` · ${esc(f.by.name)}` : ''}${f.onThisPage ? '' : ' · other page'}</div>
+    ${unresolved ? `<div class="meta"><b>You rated ${f.severity}, then ${f.rerate}.</b> Which holds? <button class="btn small" data-resolve="${f.id}" data-sev="${f.severity}">Keep ${f.severity}</button> <button class="btn small" data-resolve="${f.id}" data-sev="${f.rerate}">Keep ${f.rerate}</button></div>` : ''}
+    <div class="actions"><button class="btn link" data-goto="${f.id}">Go to layer</button>${f.own ? `<button class="btn link" data-edit="${f.id}">Edit</button><button class="btn link" data-del="${f.id}">Delete</button>` : ''}</div>
+  </div>`;
+}
+function editHTML(f) {
+  return `<div class="item focus" id="f-${f.id}" data-editform="${f.id}">
+    <label for="eh">Heuristic</label><select id="eh">${V.heuristics.map((n, i) => `<option value="${i + 1}"${i + 1 === f.heuristic ? ' selected' : ''}>H${i + 1} ${esc(n)}</option>`).join('')}</select>
+    <div class="label" id="es-l">Severity</div><div class="sevs" role="radiogroup" aria-labelledby="es-l" id="es"></div>
+    <label for="ep">Problem</label><textarea id="ep">${esc(f.problem)}</textarea>
+    <label for="ef">Fix idea</label><textarea id="ef">${esc(f.fix)}</textarea>
+    <div class="actions" style="margin-top:10px"><button class="btn primary small" data-save="${f.id}">Save</button><button class="btn small" data-cancel>Cancel</button></div>
+  </div>`;
+}
+
+function renderFindings() {
+  const p = $('#p-findings'), s = V.settings, team = s.mode === 'team', revealed = !!s.revealedAt;
+  const mine = V.findings.filter(f => f.own);
+  let h = '';
+  if (V.rerateActive) {
+    h += `<p><b>Re-rate with fresh eyes.</b> Your first ratings are hidden. Rate each problem again as if you were seeing it now.</p><div class="list">`;
+    for (const f of mine) h += `<div class="item"><div class="top"><span class="pill">H${f.heuristic}</span><span class="hint">${esc(f.screenName)}</span></div><div>${esc(f.problem)}</div><div class="sevs" role="radiogroup" aria-label="New severity" style="margin-top:8px" data-rr="${f.id}" data-cur="${f.rerate == null ? -1 : f.rerate}"></div></div>`;
+    h += `</div><button class="btn primary full" id="rr-end">Finish and compare</button>`;
+    p.innerHTML = h;
+    p.querySelectorAll('[data-rr]').forEach(el => sevButtons(el, +el.dataset.cur, n => send({ type: 'rerate', id: el.dataset.rr, severity: n }), 'New severity '));
+    $('#rr-end').onclick = () => send({ type: 'rerateEnd' });
+    return;
+  }
+  // toolbar
+  h += '<div class="row">';
+  if (mine.length) h += `<button class="btn small" id="rr-start">Re-rate with fresh eyes</button>`;
+  if (team && !revealed) {
+    h += V.myDone ? `<button class="btn small" id="done" data-done="false">Reopen my pass</button>` : `<button class="btn small" id="done" data-done="true">My pass is done</button>`;
+    h += `<button class="btn small${V.team.ready ? ' primary' : ''}" id="reveal">${V.team.ready ? 'Reveal everyone’s findings' : 'Reveal now'}</button>`;
+  }
+  if (team && revealed) h += `<button class="btn small" id="hide">Hide again</button>`;
+  h += '</div>';
+  if (team && !revealed && V.hiddenCount) h += `<p class="hint">${V.hiddenCount} finding${V.hiddenCount === 1 ? '' : 's'} by others are hidden until the reveal.</p>`;
+
+  // possible duplicates
+  if (V.groups.length) {
+    h += `<div class="label">Possible duplicates <span class="hint">same screen and heuristic</span></div><div class="list">`;
+    for (const g of V.groups) {
+      const merged = !!V.settings.merged[g.key];
+      const agreed = V.settings.agreed[g.key];
+      h += `<div class="group"><div class="top row"><b>${esc(g.screenName)} · H${g.heuristic}</b><span class="hint">rated ${g.ratings.join(', ')}${g.evaluators > 1 ? ` by ${g.evaluators} people` : ''}</span>${g.spread >= 2 ? '<span class="discuss">Discuss</span>' : ''}</div>
+        <div class="meta">${g.findings.map(f => '· ' + esc(f.problem)).join('<br>')}</div>
+        <div class="row" style="margin-top:6px"><label style="margin:0;font-weight:400"><input type="checkbox" data-merge="${g.key}"${merged ? ' checked' : ''}> Same problem: count once</label>
+        ${merged ? `<label style="margin:0;font-weight:400">Agreed severity <select data-agree="${g.key}" style="width:auto">${V.severity.map(x => `<option value="${x.n}"${(agreed ?? g.median) === x.n ? ' selected' : ''}>${x.n} ${x.name}</option>`).join('')}</select></label>` : ''}</div></div>`;
+    }
+    h += '</div>';
+  }
+
+  // findings by screen
+  if (!V.findings.length) h += `<p class="empty">No findings yet. Select a layer and add one.</p>`;
+  const byScreen = {};
+  V.findings.forEach(f => (byScreen[f.screenName] = byScreen[f.screenName] || []).push(f));
+  for (const [name, fs] of Object.entries(byScreen)) {
+    fs.sort((a, b) => b.severity - a.severity || a.heuristic - b.heuristic);
+    h += `<div class="screen"><span>${esc(name)}</span><span class="hint">${fs.length}</span></div><div class="list">${fs.map(findingHTML).join('')}</div>`;
+  }
+  p.innerHTML = h;
+
+  const on = (sel, fn) => p.querySelectorAll(sel).forEach(el => (el.onclick = () => fn(el)));
+  on('[data-goto]', el => { focusId = el.dataset.goto; send({ type: 'goto', id: el.dataset.goto }); });
+  on('[data-del]', el => { if (confirm('Delete this finding?')) send({ type: 'delete', id: el.dataset.del }); });
+  on('[data-edit]', el => { editing = el.dataset.edit; renderFindings(); });
+  on('[data-cancel]', () => { editing = null; renderFindings(); });
+  on('[data-resolve]', el => send({ type: 'resolve', id: el.dataset.resolve, severity: +el.dataset.sev }));
+  const ef = p.querySelector('[data-editform]');
+  if (ef) {
+    const f = V.findings.find(x => x.id === ef.dataset.editform);
+    let es = f.severity;
+    const draw = () => sevButtons($('#es'), es, n => { es = n; draw(); });
+    draw();
+    on('[data-save]', () => { send({ type: 'update', id: f.id, heuristic: +$('#eh').value, severity: es, problem: $('#ep').value, fix: $('#ef').value }); editing = null; });
+    $('#ep').focus();
+  }
+  if ($('#rr-start')) $('#rr-start').onclick = () => send({ type: 'rerateStart' });
+  if ($('#done')) $('#done').onclick = () => send({ type: 'done', done: $('#done').dataset.done === 'true' });
+  if ($('#reveal')) $('#reveal').onclick = () => { if (V.team.ready || confirm('Not everyone has finished. Reveal anyway? Once people see each other’s ratings, their ratings aren’t independent anymore.')) send({ type: 'reveal' }); };
+  if ($('#hide')) $('#hide').onclick = () => send({ type: 'hide' });
+  p.querySelectorAll('[data-merge]').forEach(el => (el.onchange = () => send({ type: 'merge', key: el.dataset.merge, merged: el.checked })));
+  p.querySelectorAll('[data-agree]').forEach(el => (el.onchange = () => send({ type: 'agree', key: el.dataset.agree, severity: +el.value })));
+  if (focusId) { const el = document.getElementById('f-' + focusId); if (el) el.scrollIntoView({ block: 'nearest' }); }
+}
+
+function renderCoverage() {
+  const c = V.coverage, p = $('#p-coverage');
+  let h = `<p class="hint" style="margin-top:0">For this page. A heuristic with no findings usually means it hasn’t been checked yet, not that it passes.</p>`;
+  h += `<div class="label">Heuristics with no findings</div>`;
+  h += c.heuristicsMissing.length ? `<div class="chips">${c.heuristicsMissing.map(n => `<span class="chip">${esc(hname(n))}</span>`).join('')}</div>` : `<p class="good">✓ Every heuristic has at least one finding.</p>`;
+  h += `<div class="label">Screens with no findings</div>`;
+  h += c.screensMissing.length ? `<div class="chips">${c.screensMissing.map(s => `<button class="chip" data-screen="${s.id}">${esc(s.name)}</button>`).join('')}</div>` : `<p class="good">✓ Every screen on this page has a finding.</p>`;
+  if (c.unresolved.length) h += `<div class="label">Re-ratings to resolve</div><p>${c.unresolved.length} finding${c.unresolved.length === 1 ? '' : 's'} got a different severity the second time. Resolve them in Findings before you export.</p>`;
+  if (V.settings.mode === 'team') {
+    h += `<div class="label">Team</div>`;
+    h += V.team.people.length ? `<div class="list">${V.team.people.map(x => `<div>${esc(x.name)} · ${x.count} finding${x.count === 1 ? '' : 's'} · ${x.done ? '<span class="good">done</span>' : 'still evaluating'}</div>`).join('')}</div>` : '<p class="hint">No one has added findings yet.</p>';
+  }
+  p.innerHTML = h;
+  p.querySelectorAll('[data-screen]').forEach(el => (el.onclick = () => send({ type: 'goto', screenId: el.dataset.screen })));
+}
+
+function renderExport() {
+  const e = V.exports, p = $('#p-export'), team = V.settings.mode === 'team' && !V.settings.revealedAt;
+  const block = (id, title, hint, val) => `<label for="${id}">${title} <span class="hint">${hint}</span></label><textarea id="${id}" readonly>${esc(val)}</textarea><button class="btn small" data-copy="${id}" style="margin-top:4px">Copy</button>`;
+  let h = `<p class="hint" style="margin-top:0">Paste into the Heuristic Evaluation Board. ${e.rows} row${e.rows === 1 ? '' : 's'}${team ? ', your findings only until the reveal' : ''}.</p>`;
+  if (V.coverage.unresolved.length) h += `<p class="discuss">${V.coverage.unresolved.length} re-rating${V.coverage.unresolved.length === 1 ? '' : 's'} not resolved. The export uses your first rating until you choose.</p>`;
+  h += block('x-counts', 'Severity counts', 'for the counts table', e.counts);
+  h += block('x-fix', 'Fix first', 'severity 3 and 4', e.fixFirst);
+  h += block('x-stickies', 'Findings as stickies', 'one per block', e.stickies);
+  p.innerHTML = h;
+  p.querySelectorAll('[data-copy]').forEach(b => (b.onclick = () => {
+    const t = $('#' + b.dataset.copy); t.select(); document.execCommand('copy'); t.setSelectionRange(0, 0);
+    send({ type: 'notify', text: 'Copied' });
+  }));
+}
+
+onmessage = e => {
+  const m = e.data.pluginMessage;
+  if (!m || m.type !== 'view') return;
+  const active = document.activeElement && document.activeElement.id;
+  V = m.view;
+  render();
+  if (active && document.getElementById(active) && ['problem', 'fix', 'h'].includes(active)) document.getElementById(active).focus();
+};
+</script>
