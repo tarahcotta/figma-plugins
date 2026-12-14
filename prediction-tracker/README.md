@@ -32,6 +32,6 @@ Edit `widget-src/`, never `code.js`. CI typechecks, runs the tests and fails if 
 Try it: Figma desktop app → open a FigJam or Design file → **Widgets → Development → Import widget from manifest…** → choose `manifest.json`.
 
 ## Publish
-Figma desktop app → **Widgets → Development → Prediction Tracker → Publish**. Figma assigns the widget's real ID on first publish: put it in `manifest.json` in place of `prediction-tracker-dev` and commit it, or later updates publish as a new widget.
+Figma desktop app → **Widgets → Development → Prediction Tracker → Publish**. The widget's published ID (`1714155276466300113`) is in `manifest.json`. Keep it: changing it publishes a new widget instead of updating this one.
 
 No network access, no data leaves the file. It reads your name only to stamp who locked the prediction.
