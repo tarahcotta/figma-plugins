@@ -11,10 +11,26 @@ const PINS_MARK = 'hr.pins'
 
 figma.showUI(__html__, { width: 380, height: 640, themeColors: true, title: 'Heuristic Review' })
 
-const me: Person = {
-  id: (figma.currentUser && figma.currentUser.id) || 'me',
-  name: (figma.currentUser && figma.currentUser.name) || 'You',
+// Startup steps and errors go to the panel (and the console), so a stuck or failed start says where it stopped.
+function status(step: string) { console.log('[Heuristic Review] ' + step); figma.ui.postMessage({ type: 'status', step }) }
+function report(where: string, e: unknown) {
+  const msg = e instanceof Error ? `${e.name}: ${e.message}\n${e.stack || ''}` : String(e)
+  console.error('[Heuristic Review] ' + where, e)
+  figma.ui.postMessage({ type: 'error', where, msg })
 }
+status('Plugin started')
+
+function currentPerson(): Person {
+  try {
+    const u = figma.currentUser
+    return { id: (u && u.id) || 'me', name: (u && u.name) || 'You' }
+  } catch (e) {
+    report('Reading your Figma name', e)
+    return { id: 'me', name: 'You' }
+  }
+}
+const me: Person = currentPerson()
+status('Signed in as ' + me.name)
 
 // ---------- storage ----------
 function readJSON<T extends object>(key: string, fallback: () => T): T {
@@ -153,10 +169,14 @@ function buildView() {
   }
 }
 
-async function push(redraw = false) {
-  const view = buildView()
-  if (redraw) await drawPins(readSettings(), readAll().flatMap(u => u.store.findings))
-  figma.ui.postMessage({ type: 'view', view })
+async function push(redraw = false, where = 'Refreshing') {
+  try {
+    const view = buildView()
+    figma.ui.postMessage({ type: 'view', view })
+    if (redraw) {
+      await drawPins(readSettings(), readAll().flatMap(u => u.store.findings))
+    }
+  } catch (e) { report(where, e) }
 }
 
 // ---------- actions ----------
@@ -176,6 +196,10 @@ type Msg =
   | { type: 'notify'; text: string }
 
 figma.ui.onmessage = async (m: Msg) => {
+  try { await handle(m) } catch (e) { report('Handling ' + m.type, e) }
+}
+
+async function handle(m: Msg) {
   const mine = readMine()
   const settings = readSettings()
   let redraw = false
@@ -232,7 +256,7 @@ figma.ui.onmessage = async (m: Msg) => {
     case 'resolve': { const f = mine.findings.find(x => x.id === m.id); if (f) { f.severity = m.severity; f.rerate = null; writeMine(mine); redraw = true } break }
     case 'notify': figma.notify(m.text); break
   }
-  await push(redraw)
+  await push(redraw, 'After ' + m.type)
 }
 
 figma.on('selectionchange', () => push(false))
@@ -245,4 +269,5 @@ setInterval(() => {
   lastSettings = now
   push(changed)
 }, 4000)
-push(true)
+status('Reading findings')
+push(true, 'First load').then(() => status('Ready'))

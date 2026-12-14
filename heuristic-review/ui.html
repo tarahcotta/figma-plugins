@@ -70,7 +70,8 @@
     <button id="mode-solo" aria-pressed="true">Solo</button><button id="mode-team" aria-pressed="false">Team</button>
   </div>
 </header>
-<div class="banner" id="banner" aria-live="polite"></div>
+<div class="banner" id="banner" aria-live="polite">Starting…</div>
+<div class="banner" id="err" role="alert" hidden style="background:var(--danger-subtle);color:var(--danger);white-space:pre-wrap;font-size:11px"></div>
 
 <div role="tablist" aria-label="Sections">
   <button role="tab" id="t-add" aria-controls="p-add" aria-selected="true">Add</button>
@@ -323,9 +324,19 @@ function renderExport() {
   }));
 }
 
+let ready = false;
+window.onerror = (msg, src, line, col, err) => showError('Panel', (err && err.stack) || `${msg} (line ${line})`);
+function showError(where, msg) {
+  const el = $('#err'); el.hidden = false;
+  el.textContent = `Something went wrong (${where}). Please send this to the plugin's author:\n${msg}`;
+}
 onmessage = e => {
   const m = e.data.pluginMessage;
-  if (!m || m.type !== 'view') return;
+  if (!m) return;
+  if (m.type === 'status') { if (!ready) $('#banner').textContent = m.step + '…'; return; }
+  if (m.type === 'error') { showError(m.where, m.msg); return; }
+  if (m.type !== 'view') return;
+  ready = true;
   const active = document.activeElement && document.activeElement.id;
   V = m.view;
   render();

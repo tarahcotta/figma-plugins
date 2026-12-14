@@ -142,10 +142,28 @@
   var SETTINGS_KEY = "hr.settings";
   var PINS_MARK = "hr.pins";
   figma.showUI(__html__, { width: 380, height: 640, themeColors: true, title: "Heuristic Review" });
-  var me = {
-    id: figma.currentUser && figma.currentUser.id || "me",
-    name: figma.currentUser && figma.currentUser.name || "You"
-  };
+  function status(step) {
+    console.log("[Heuristic Review] " + step);
+    figma.ui.postMessage({ type: "status", step });
+  }
+  function report(where, e) {
+    const msg = e instanceof Error ? `${e.name}: ${e.message}
+${e.stack || ""}` : String(e);
+    console.error("[Heuristic Review] " + where, e);
+    figma.ui.postMessage({ type: "error", where, msg });
+  }
+  status("Plugin started");
+  function currentPerson() {
+    try {
+      const u = figma.currentUser;
+      return { id: u && u.id || "me", name: u && u.name || "You" };
+    } catch (e) {
+      report("Reading your Figma name", e);
+      return { id: "me", name: "You" };
+    }
+  }
+  var me = currentPerson();
+  status("Signed in as " + me.name);
   function readJSON(key, fallback) {
     const raw = figma.root.getPluginData(key);
     if (!raw) return fallback();
@@ -276,12 +294,25 @@
       focus: rerateOpenFor
     };
   }
-  async function push(redraw = false) {
-    const view = buildView();
-    if (redraw) await drawPins(readSettings(), readAll().flatMap((u) => u.store.findings));
-    figma.ui.postMessage({ type: "view", view });
+  async function push(redraw = false, where = "Refreshing") {
+    try {
+      const view = buildView();
+      figma.ui.postMessage({ type: "view", view });
+      if (redraw) {
+        await drawPins(readSettings(), readAll().flatMap((u) => u.store.findings));
+      }
+    } catch (e) {
+      report(where, e);
+    }
   }
   figma.ui.onmessage = async (m) => {
+    try {
+      await handle(m);
+    } catch (e) {
+      report("Handling " + m.type, e);
+    }
+  };
+  async function handle(m) {
     const mine = readMine();
     const settings = readSettings();
     let redraw = false;
@@ -412,8 +443,8 @@
         figma.notify(m.text);
         break;
     }
-    await push(redraw);
-  };
+    await push(redraw, "After " + m.type);
+  }
   figma.on("selectionchange", () => push(false));
   figma.on("currentpagechange", () => push(true));
   var lastSettings = figma.root.getPluginData(SETTINGS_KEY);
@@ -423,5 +454,6 @@
     lastSettings = now;
     push(changed);
   }, 4e3);
-  push(true);
+  status("Reading findings");
+  push(true, "First load").then(() => status("Ready"));
 })();
