@@ -47,18 +47,18 @@ function Widget() {
   const list: (Result | undefined)[] = Array.from({ length: rows }, (_, i) => results.get('P' + (i + 1)))
   const t = tally(list)
 
+  // FigJam: a sticky. Figma Design files have no stickies, so there it's a small card in the kit's style.
   async function postSticky() {
     const node = await figma.getNodeByIdAsync(widgetId)
     if (!node || !('x' in node)) return
-    const st = figma.createSticky()
-    await figma.loadFontAsync(st.text.fontName as FontName)
-    st.text.characters = kind === 'check'
+    const text = kind === 'check'
       ? stickyText({ taskId, task, prediction, decision, lockedAt, results: list })
       : [`${taskId} · ${task}`, `Explore: ${question || 'no question written'}`, `Pass ${t.pass} · With help ${t.help} · Fail ${t.fail}${t.noshow ? ` · No-show ${t.noshow}` : ''}`].join('\n')
+    const out = figma.editorType === 'figjam' ? await stickyNode(text) : await cardNode(text)
     const parent = node.parent
-    if (parent && parent.type !== 'DOCUMENT' && 'appendChild' in parent) parent.appendChild(st)
-    st.x = node.x + node.width + 40
-    st.y = node.y
+    if (parent && parent.type !== 'DOCUMENT' && 'appendChild' in parent) parent.appendChild(out)
+    out.x = node.x + node.width + 40
+    out.y = node.y
     figma.notify('Result posted next to the tracker')
   }
 
@@ -69,7 +69,7 @@ function Widget() {
         options: [{ option: 'check', label: 'Check: predict a number' }, { option: 'explore', label: 'Explore: open question' }],
       }] : []),
       ...(locked ? [{ itemType: 'action' as const, propertyName: 'add', tooltip: 'Add participant' }] : []),
-      ...(locked && t.recorded > 0 ? [{ itemType: 'action' as const, propertyName: 'post', tooltip: 'Post result as sticky' }] : []),
+      ...(locked && t.recorded > 0 ? [{ itemType: 'action' as const, propertyName: 'post', tooltip: figma.editorType === 'figjam' ? 'Post result as sticky' : 'Post result as card' }] : []),
       { itemType: 'separator' as const },
       { itemType: 'link' as const, propertyName: 'docs', tooltip: 'How to use', href: DOCS },
     ],
@@ -173,7 +173,7 @@ function Widget() {
         </AutoLayout>
       )}
 
-      {locked && t.recorded > 0 && <Button label="Post result as sticky" secondary onClick={postSticky} />}
+      {locked && t.recorded > 0 && <Button label={figma.editorType === 'figjam' ? 'Post result as sticky' : 'Post result as card'} secondary onClick={postSticky} />}
     </AutoLayout>
   )
 }
@@ -279,6 +279,40 @@ function Button(props: { label: string; onClick: () => void; secondary?: boolean
       <Text fontFamily={FONT} fontSize={14} fontWeight={600} fill={props.secondary ? C.text : C.onAccent}>{props.label}</Text>
     </AutoLayout>
   )
+}
+
+async function stickyNode(text: string): Promise<SceneNode> {
+  const st = figma.createSticky()
+  await figma.loadFontAsync(st.text.fontName as FontName)
+  st.text.characters = text
+  return st
+}
+
+async function cardNode(text: string): Promise<SceneNode> {
+  const regular = { family: FONT, style: 'Regular' }, semi = { family: FONT, style: 'Semi Bold' }
+  await Promise.all([figma.loadFontAsync(regular), figma.loadFontAsync(semi)])
+  const hex = (h: string) => ({ r: parseInt(h.slice(1, 3), 16) / 255, g: parseInt(h.slice(3, 5), 16) / 255, b: parseInt(h.slice(5, 7), 16) / 255 })
+  const card = figma.createFrame()
+  card.name = 'Prediction result'
+  card.layoutMode = 'VERTICAL'
+  card.resize(320, 10) // resize() sets both axes to fixed, so set the sizing modes after it
+  card.primaryAxisSizingMode = 'AUTO'
+  card.counterAxisSizingMode = 'FIXED'
+  card.paddingTop = card.paddingBottom = card.paddingLeft = card.paddingRight = 16
+  card.itemSpacing = 6
+  card.cornerRadius = 12
+  card.fills = [{ type: 'SOLID', color: hex(C.surface) }]
+  card.strokes = [{ type: 'SOLID', color: hex(C.subtle) }]
+  text.split('\n').forEach((line, i) => {
+    const tx = figma.createText()
+    tx.fontName = i === 0 ? semi : regular
+    tx.fontSize = i === 0 ? 14 : 13
+    tx.characters = line
+    tx.fills = [{ type: 'SOLID', color: hex(i === 0 ? C.text : C.secondary) }]
+    card.appendChild(tx)
+    tx.layoutSizingHorizontal = 'FILL'
+  })
+  return card
 }
 
 widget.register(Widget)

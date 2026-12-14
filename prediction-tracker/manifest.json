@@ -3,10 +3,19 @@
   "id": "prediction-tracker-dev",
   "api": "1.0.0",
   "widgetApi": "1.0.0",
-  "editorType": ["figjam"],
+  "editorType": [
+    "figjam",
+    "figma"
+  ],
   "containsWidget": true,
   "main": "code.js",
-  "permissions": ["currentuser"],
+  "permissions": [
+    "currentuser"
+  ],
   "documentAccess": "dynamic-page",
-  "networkAccess": { "allowedDomains": ["none"] }
+  "networkAccess": {
+    "allowedDomains": [
+      "none"
+    ]
+  }
 }

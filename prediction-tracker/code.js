@@ -143,13 +143,12 @@
     async function postSticky() {
       const node = await figma.getNodeByIdAsync(widgetId);
       if (!node || !("x" in node)) return;
-      const st = figma.createSticky();
-      await figma.loadFontAsync(st.text.fontName);
-      st.text.characters = kind === "check" ? stickyText({ taskId, task, prediction, decision, lockedAt, results: list }) : [`${taskId} \xB7 ${task}`, `Explore: ${question || "no question written"}`, `Pass ${t.pass} \xB7 With help ${t.help} \xB7 Fail ${t.fail}${t.noshow ? ` \xB7 No-show ${t.noshow}` : ""}`].join("\n");
+      const text = kind === "check" ? stickyText({ taskId, task, prediction, decision, lockedAt, results: list }) : [`${taskId} \xB7 ${task}`, `Explore: ${question || "no question written"}`, `Pass ${t.pass} \xB7 With help ${t.help} \xB7 Fail ${t.fail}${t.noshow ? ` \xB7 No-show ${t.noshow}` : ""}`].join("\n");
+      const out = figma.editorType === "figjam" ? await stickyNode(text) : await cardNode(text);
       const parent = node.parent;
-      if (parent && parent.type !== "DOCUMENT" && "appendChild" in parent) parent.appendChild(st);
-      st.x = node.x + node.width + 40;
-      st.y = node.y;
+      if (parent && parent.type !== "DOCUMENT" && "appendChild" in parent) parent.appendChild(out);
+      out.x = node.x + node.width + 40;
+      out.y = node.y;
       figma.notify("Result posted next to the tracker");
     }
     usePropertyMenu(
@@ -162,7 +161,7 @@
           options: [{ option: "check", label: "Check: predict a number" }, { option: "explore", label: "Explore: open question" }]
         }] : [],
         ...locked ? [{ itemType: "action", propertyName: "add", tooltip: "Add participant" }] : [],
-        ...locked && t.recorded > 0 ? [{ itemType: "action", propertyName: "post", tooltip: "Post result as sticky" }] : [],
+        ...locked && t.recorded > 0 ? [{ itemType: "action", propertyName: "post", tooltip: figma.editorType === "figjam" ? "Post result as sticky" : "Post result as card" }] : [],
         { itemType: "separator" },
         { itemType: "link", propertyName: "docs", tooltip: "How to use", href: DOCS }
       ],
@@ -281,7 +280,7 @@
         /* @__PURE__ */ figma.widget.h(Text, { fontFamily: FONT, fontSize: 13, fill: C.text, width: "fill-parent" }, verdictDetail(prediction, v)),
         (v.status === "notMet" || v.status === "cantBeMet") && decision ? /* @__PURE__ */ figma.widget.h(Text, { fontFamily: FONT, fontSize: 13, fill: C.text, width: "fill-parent" }, "Decision: " + decision) : null
       ),
-      locked && t.recorded > 0 && /* @__PURE__ */ figma.widget.h(Button, { label: "Post result as sticky", secondary: true, onClick: postSticky })
+      locked && t.recorded > 0 && /* @__PURE__ */ figma.widget.h(Button, { label: figma.editorType === "figjam" ? "Post result as sticky" : "Post result as card", secondary: true, onClick: postSticky })
     );
   }
   function CheckSetup(props) {
@@ -389,6 +388,38 @@
       },
       /* @__PURE__ */ figma.widget.h(Text, { fontFamily: FONT, fontSize: 14, fontWeight: 600, fill: props.secondary ? C.text : C.onAccent }, props.label)
     );
+  }
+  async function stickyNode(text) {
+    const st = figma.createSticky();
+    await figma.loadFontAsync(st.text.fontName);
+    st.text.characters = text;
+    return st;
+  }
+  async function cardNode(text) {
+    const regular = { family: FONT, style: "Regular" }, semi = { family: FONT, style: "Semi Bold" };
+    await Promise.all([figma.loadFontAsync(regular), figma.loadFontAsync(semi)]);
+    const hex = (h) => ({ r: parseInt(h.slice(1, 3), 16) / 255, g: parseInt(h.slice(3, 5), 16) / 255, b: parseInt(h.slice(5, 7), 16) / 255 });
+    const card = figma.createFrame();
+    card.name = "Prediction result";
+    card.layoutMode = "VERTICAL";
+    card.resize(320, 10);
+    card.primaryAxisSizingMode = "AUTO";
+    card.counterAxisSizingMode = "FIXED";
+    card.paddingTop = card.paddingBottom = card.paddingLeft = card.paddingRight = 16;
+    card.itemSpacing = 6;
+    card.cornerRadius = 12;
+    card.fills = [{ type: "SOLID", color: hex(C.surface) }];
+    card.strokes = [{ type: "SOLID", color: hex(C.subtle) }];
+    text.split("\n").forEach((line, i) => {
+      const tx = figma.createText();
+      tx.fontName = i === 0 ? semi : regular;
+      tx.fontSize = i === 0 ? 14 : 13;
+      tx.characters = line;
+      tx.fills = [{ type: "SOLID", color: hex(i === 0 ? C.text : C.secondary) }];
+      card.appendChild(tx);
+      tx.layoutSizingHorizontal = "FILL";
+    });
+    return card;
   }
   widget.register(Widget);
 })();
