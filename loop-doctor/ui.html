@@ -1,0 +1,235 @@
+<!-- Loop Doctor panel. Renders the view the main thread sends; every action goes back as a message. -->
+<style>
+  :root {
+    --bg: var(--figma-color-bg, #fff); --bg2: var(--figma-color-bg-secondary, #F5F5F5);
+    --text: var(--figma-color-text, #1E1E1E); --text2: var(--figma-color-text-secondary, #5C5C5C);
+    --border: var(--figma-color-border, #E6E6E6); --strong: var(--figma-color-border-strong, #757575);
+    /* Fixed, not Figma's brand token: white on Figma's dark-theme blue is only 3.5:1. */
+    --brand-bg: #0B5CC0; --on-brand: #fff;
+    --brand-text: var(--figma-color-text-brand, #0A5BBD); --focus: var(--figma-color-border-selected, #0D6AD9);
+    /* Badges carry their own light background, so their contrast holds in both themes (all ≥ 5.9:1). */
+    --err: #A11B1B; --err-bg: #FDE2E2; --warn: #7A3A00; --warn-bg: #FFF0C2; --info: #1F3B73; --info-bg: #E3ECFB;
+    --ok: #146C2E; --ok-bg: #DCF5E3;
+  }
+  /* Figma's light secondary-text token (rgba(0,0,0,.5)) is 3.9:1 on white, too low for 11-12 px text. #616161 is 6.2:1. */
+  /* Same for Figma's light brand text (#007be5): 4.2:1. #0A5BBD is 6.4:1. */
+  html.figma-light { --text2: #616161; --brand-text: #0A5BBD; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 12px/1.5 Inter, system-ui, sans-serif; color: var(--text); background: var(--bg); }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  header { display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px; border-bottom: 1px solid var(--border); }
+  h1 { font-size: 13px; margin: 0; flex: 1; }
+  main { padding: 4px 14px 16px; }
+  h2 { font-size: 13px; margin: 14px 0 2px; overflow-wrap: anywhere; }
+  h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text2); margin: 16px 0 6px; }
+  .summary { color: var(--text2); margin: 0; }
+  .verdict { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; font-weight: 600; }
+  .verdict.ok { background: var(--ok-bg); color: var(--ok); }
+  .verdict.bad { background: var(--err-bg); color: var(--err); }
+  .verdict.risk { background: var(--warn-bg); color: var(--warn); }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .issue { border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; }
+  .issue h4 { font-size: 12px; margin: 4px 0 2px; overflow-wrap: anywhere; }
+  .issue h4:focus { outline: none; }
+  .issue h4:focus-visible { outline: 2px solid var(--focus); }
+  .issue p { margin: 0; color: var(--text2); }
+  .badge { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 600; }
+  .badge.error { background: var(--err-bg); color: var(--err); }
+  .badge.warn { background: var(--warn-bg); color: var(--warn); }
+  .badge.info { background: var(--info-bg); color: var(--info); }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .btn { min-height: 28px; border-radius: 6px; padding: 4px 10px; cursor: pointer; border: 1px solid var(--strong); background: var(--bg); }
+  .btn.primary { background: var(--brand-bg); border-color: var(--brand-bg); color: var(--on-brand); font-weight: 600; }
+  .btn.quiet { border-color: transparent; color: var(--brand-text); text-decoration: underline; text-underline-offset: 2px; }
+  .btn:not(:disabled):hover { background: var(--bg2); }
+  .btn.primary:not(:disabled):hover { background: #094C9F; border-color: #094C9F; }
+  .btn.quiet:not(:disabled):hover { background: none; text-decoration-thickness: 2px; }
+  /* Disabled gets its own colours instead of opacity, so the label stays readable (4.5:1+). */
+  .btn:disabled { cursor: not-allowed; background: var(--bg2); border-color: var(--border); color: var(--text2); }
+  .btn.quiet:disabled { background: none; }
+  .field input[aria-invalid="true"] { border-color: var(--err); box-shadow: inset 0 0 0 1px var(--err); }
+  .field .ferr { grid-column: 1 / -1; color: var(--err); font-weight: 600; margin-top: -4px; }
+  html.figma-dark .field .ferr { color: #FCA5A5; }
+  #err p { margin: 0 0 6px; }
+  #err .btn { color: var(--text); }
+  .empty { color: var(--text2); padding: 28px 8px; text-align: center; }
+  .empty b { display: block; color: var(--text); margin-bottom: 4px; }
+  details { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px; }
+  summary { cursor: pointer; font-weight: 600; min-height: 24px; }
+  .field { display: grid; grid-template-columns: 1fr 96px; gap: 8px; align-items: center; margin-top: 8px; }
+  .field label { color: var(--text); }
+  .field small { grid-column: 1 / -1; color: var(--text2); margin-top: -6px; }
+  .field input, .field select { width: 100%; min-height: 28px; border: 1px solid var(--strong); border-radius: 6px; background: var(--bg); padding: 3px 6px; }
+  #err { margin: 10px 14px 0; padding: 8px 10px; border-radius: 8px; background: var(--err-bg); color: var(--err); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (prefers-reduced-motion: no-preference) { .btn { transition: background-color .12s; } }
+</style>
+
+<header>
+  <h1>Loop Doctor</h1>
+  <button class="btn" id="copy" disabled>Copy report</button>
+  <button class="btn" id="rescan">Scan again</button>
+</header>
+<div id="err" role="alert" hidden></div>
+<div id="live" class="sr" role="status" aria-live="polite"></div>
+<main id="main"><p class="empty">Starting…</p></main>
+<textarea id="clip" class="sr" aria-hidden="true" tabindex="-1"></textarea>
+
+<script>
+const $ = s => document.querySelector(s);
+const send = m => parent.postMessage({ pluginMessage: m }, '*');
+const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const GROUP_OF = { seam: 'Loop seams', rotation: 'Loop seams', late: 'Loop seams', styles: 'Loop seams', unreadable: 'Loop seams',
+  'frame-track': 'Frame', duration: 'Length', 'export-width': 'Export', nodes: 'Export', vectors: 'Export', keyframes: 'Export', effects: 'Export',
+  clip: 'Bounds', offstage: 'Bounds' };
+const GROUPS = ['Frame', 'Length', 'Loop seams', 'Export', 'Bounds'];
+const SEV = { error: 'Breaks the loop', warn: 'Risk', info: 'Check' };
+let V = null, pendingFocus = null, settingsOpen = false;
+
+function issueHTML(i, ignored) {
+  const k = esc(i.key);
+  // The filled button is our recommendation: the first fix that changes the file, and only for problems that break the loop.
+  // "Mark as…" only records intent, and info items are things to check, so those are always secondary.
+  const primary = i.severity === 'error' ? i.fixes.findIndex(f => !f.mark) : -1;
+  const fixes = ignored ? '' : i.fixes.map((f, n) =>
+    `<button class="btn ${n === primary ? 'primary' : ''}" aria-describedby="t-${k}" data-act="fix" data-fix="${esc(f.id)}" data-key="${k}" data-focus="fix:${esc(f.id)}:${k}">${esc(f.label)}</button>`).join('');
+  return `<li class="issue" data-issue="${k}">
+    <span class="badge ${i.severity}">${SEV[i.severity]}</span>
+    <h4 tabindex="-1" id="t-${k}" data-focus="h:${k}">${esc(i.title)}</h4>
+    <p>${esc(i.detail)}</p>
+    <div class="actions">${fixes}
+      <button class="btn quiet" aria-describedby="t-${k}" data-act="select" data-key="${k}" data-focus="select:${k}">Select ${i.nodeIds.length > 1 ? i.nodeIds.length + ' layers' : 'layer'}</button>
+      <button class="btn quiet" aria-describedby="t-${k}" data-act="${ignored ? 'unignore' : 'ignore'}" data-key="${k}" data-focus="ign:${k}">${ignored ? 'Restore' : 'Ignore, it\'s intended'}</button>
+    </div></li>`;
+}
+
+function frameHTML(r) {
+  const f = r.frame, n = r.issues.length;
+  const errors = r.issues.filter(i => i.severity === 'error').length;
+  const risks = r.issues.filter(i => i.severity === 'warn').length;
+  const cls = errors ? 'bad' : risks ? 'risk' : 'ok';
+  const verdict = !n ? 'No problems found. The loop should play seamlessly.'
+    : [errors && `${errors} ${errors === 1 ? 'problem breaks' : 'problems break'} the loop`, risks && `${risks} ${risks === 1 ? 'risk' : 'risks'}`,
+       (n - errors - risks) && `${n - errors - risks} to check`].filter(Boolean).join(', ') + '.';
+  let h = `<section aria-labelledby="f-${esc(f.id)}"><h2 id="f-${esc(f.id)}" tabindex="-1" data-focus="frame:${esc(f.id)}">${esc(f.name)}</h2>
+    <p class="summary">${f.width}×${f.height} · ${f.duration == null ? 'no timeline' : Math.round(f.duration * 100) / 100 + ' s loop'} · ${f.animatedLayers} animated of ${f.nodes.toLocaleString('en-US')} layers · ${f.keyframes.toLocaleString('en-US')} keyframes</p>
+    <p class="verdict ${cls}">${esc(verdict)}</p>`;
+  for (const g of GROUPS) {
+    const list = r.issues.filter(i => GROUP_OF[i.check] === g);
+    if (list.length) h += `<h3>${g}</h3><ul>${list.map(i => issueHTML(i, false)).join('')}</ul>`;
+  }
+  if (r.ignored.length) h += `<details><summary>Ignored (${r.ignored.length})</summary><ul style="margin-top:8px">${r.ignored.map(i => issueHTML(i, true)).join('')}</ul></details>`;
+  return h + '</section>';
+}
+
+function settingsHTML(s) {
+  const num = (id, label, hint, min, max, step = 1) => `<div class="field"><label for="${id}">${label}</label>
+    <input id="${id}" type="number" min="${min}" max="${max}" step="${step}" value="${s[id]}" aria-describedby="${id}-h"><small id="${id}-h">${hint}</small></div>`;
+  return `<details id="settings" ${settingsOpen ? 'open' : ''}><summary>Settings</summary><form id="sform">
+    <div class="field"><label for="exportWidth">Export width</label><select id="exportWidth" aria-describedby="exportWidth-h">
+      ${[1080, 1280, 1440, 2160, 3840].map(w => `<option value="${w}" ${s.exportWidth === w ? 'selected' : ''}>${w} px</option>`).join('')}</select>
+      <small id="exportWidth-h">The width you'll export the video at.</small></div>
+    ${num('maxSeconds', 'Longest loop (s)', 'Loops this long or longer are flagged.', 1, 600)}
+    ${num('retimeTo', 'Retime to (s)', 'What Retime shortens a long loop to.', 1, 600, 0.5)}
+    ${num('nodeLimit', 'Layer limit', 'More layers than this are flagged.', 50, 100000, 50)}
+    ${num('vectorLimit', 'Vector limit', 'More vector layers than this are flagged.', 10, 100000, 10)}
+    ${num('shadowLimit', 'Shadow limit', 'Shadows or glows on more layers than this are flagged.', 0, 1000)}
+    ${num('keyframeLimit', 'Keyframe limit', 'More keyframes than this are flagged.', 100, 1000000, 100)}
+    <div class="actions"><button class="btn primary" type="submit" data-focus="save">Save settings</button></div></form></details>`;
+}
+
+function render() {
+  const ae = document.activeElement;
+  const active = ae && ae.dataset ? (ae.dataset.focus || (ae.id && $('#sform') && $('#sform').contains(ae) ? 'id:' + ae.id : null)) : null;
+  // A rescan (the selection changed) must not throw away settings you're still typing.
+  const draft = $('#sform') && !pendingFocus ? [...$('#sform').querySelectorAll('input, select')].map(i => [i.id, i.value]) : null;
+  const main = $('#main');
+  if (!V.results.length) {
+    main.innerHTML = `<div class="empty"><b>Select a frame with a Motion timeline</b>Loop Doctor checks the top-level frame of whatever you select: loop seams, the frame's own size, loop length, export risks and bounds.</div>` + settingsHTML(V.settings);
+  } else main.innerHTML = V.results.map(frameHTML).join('') + settingsHTML(V.settings);
+  $('#copy').disabled = !V.results.length;
+  if (draft) draft.forEach(([id, v]) => { const el = $('#' + id); if (el) el.value = v; });
+  wire();
+  // Keep keyboard focus where it was; if that control is gone (its problem was fixed), go to the next problem.
+  const want = pendingFocus || active;
+  let el = want && (want.startsWith('id:') ? $('#' + want.slice(3)) : [...main.querySelectorAll('[data-focus]')].find(e => e.dataset.focus === want));
+  if (!el && pendingFocus && lastIssueIndex != null) {
+    const hs = [...main.querySelectorAll('.issue h4')];
+    el = hs[Math.min(lastIssueIndex, hs.length - 1)] || main.querySelector('h2');
+  }
+  if (el && (pendingFocus || active)) el.focus();
+  pendingFocus = null; lastIssueIndex = null;
+}
+let lastIssueIndex = null;
+
+function wire() {
+  document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+    const act = b.dataset.act, key = b.dataset.key;
+    if (act === 'fix' || act === 'ignore' || act === 'unignore') {
+      const items = [...document.querySelectorAll('.issue')];
+      lastIssueIndex = items.findIndex(li => li.dataset.issue === key);
+      pendingFocus = b.dataset.focus;
+      b.disabled = true;
+      $('#live').textContent = act === 'fix' ? 'Applying…' : '';
+    }
+    send({ type: act, key, fix: b.dataset.fix });
+  });
+  const d = $('#settings'); if (d) d.ontoggle = () => { settingsOpen = d.open; };
+  const f = $('#sform');
+  if (f) f.onsubmit = e => {
+    e.preventDefault();
+    const v = id => Number($('#' + id).value);
+    if (!validSettings()) return;
+    pendingFocus = 'save';
+    send({ type: 'settings', settings: { exportWidth: v('exportWidth'), maxSeconds: v('maxSeconds'), retimeTo: v('retimeTo'),
+      nodeLimit: v('nodeLimit'), vectorLimit: v('vectorLimit'), shadowLimit: v('shadowLimit'), keyframeLimit: v('keyframeLimit') } });
+  };
+}
+
+// Check settings here and say what's wrong next to the field, instead of saving 0 or quietly changing a value.
+function validSettings() {
+  let first = null;
+  $('#sform').querySelectorAll('input[type=number]').forEach(inp => {
+    const old = inp.parentElement.querySelector('.ferr'); if (old) old.remove();
+    inp.removeAttribute('aria-invalid'); inp.setAttribute('aria-describedby', inp.id + '-h');
+    const raw = inp.value.trim(), n = Number(raw), min = Number(inp.min), max = Number(inp.max);
+    const label = inp.labels[0].textContent.replace(/ \(s\)$/, '');
+    let msg = '';
+    if (raw === '' || !Number.isFinite(n)) msg = `Enter a number for ${label}.`;
+    else if (n < min || n > max) msg = `${label} must be between ${min} and ${max.toLocaleString('en-US')}.`;
+    else if (inp.id === 'retimeTo' && $('#maxSeconds').value.trim() !== '' && n >= Number($('#maxSeconds').value)) msg = `Retime to must be shorter than Longest loop (${$('#maxSeconds').value} s), or retimed loops would still be flagged.`;
+    if (msg) {
+      inp.setAttribute('aria-invalid', 'true');
+      inp.insertAdjacentHTML('afterend', `<small class="ferr" id="${inp.id}-e">${esc(msg)}</small>`);
+      inp.setAttribute('aria-describedby', `${inp.id}-e ${inp.id}-h`);
+      first = first || inp;
+    }
+  });
+  if (first) { first.focus(); $('#live').textContent = 'Settings not saved. ' + first.parentElement.querySelector('.ferr').textContent; }
+  return !first;
+}
+
+$('#rescan').onclick = () => send({ type: 'scan' });
+$('#copy').onclick = () => {
+  const t = $('#clip'); t.value = V.report; t.select();
+  const ok = document.execCommand('copy');
+  $('#copy').focus();
+  $('#live').textContent = ok ? 'Report copied.' : 'Copy failed. Your browser blocked the clipboard.';
+};
+
+onmessage = e => {
+  const m = e.data.pluginMessage; if (!m) return;
+  if (m.type === 'view') {
+    V = m; $('#err').hidden = true; render();
+    const n = m.results.reduce((a, r) => a + r.issues.length, 0);
+    $('#live').textContent = (m.announce ? m.announce + ' ' : '') + (m.results.length ? `${n} ${n === 1 ? 'problem' : 'problems'} found.` : 'No frame selected.');
+  } else if (m.type === 'error') {
+    const el = $('#err'); el.hidden = false;
+    el.innerHTML = `<p><b>${esc(m.where)} didn't work.</b> Nothing else was changed. Try again, or select the layer and fix it by hand.</p><button class="btn" id="err-copy">Copy details</button>`;
+    $('#err-copy').onclick = () => { const t = $('#clip'); t.value = `Loop Doctor: ${m.where} failed\n${m.msg}`; t.select(); document.execCommand('copy'); $('#live').textContent = 'Error details copied.'; };
+    document.querySelectorAll('button[disabled]').forEach(b => { if (b.id !== 'copy') b.disabled = false; });
+  }
+};
+send({ type: 'ready' });
+</script>
