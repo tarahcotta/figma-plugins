@@ -2,7 +2,7 @@
 
 Write down what you expect a usability test task to show **before** the first session, lock it, record each participant's result, and see whether the prediction was met. It is the Check/Explore method from the [Usability Test Synthesis Board](https://www.figma.com/community/file/1714087993026211524) as a widget.
 
-**Get it:** [Prediction Tracker on Figma Community](https://www.figma.com/community/widget/1714155276466300113)
+**Get it:** [Prediction Tracker on Figma Community](https://www.figma.com/community/widget/1714155276466300113/prediction-tracker)
 
 ![The widget in each state](preview.png)
 
