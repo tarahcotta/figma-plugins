@@ -1,4 +1,4 @@
-// Builds code.js from src. Run: node plugins/figma/loop-doctor/build.mjs
+// Builds code.js from src. Run: node loop-doctor/build.mjs
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';

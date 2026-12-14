@@ -21,7 +21,7 @@ Add more participants from the toolbar after locking.
 
 ## Develop
 ```
-cd plugins/figma/prediction-tracker
+cd prediction-tracker
 npm i --no-save esbuild@0.24 typescript@5 @figma/widget-typings @figma/plugin-typings
 npx tsc -p tsconfig.json   # typecheck
 node build.mjs             # writes code.js

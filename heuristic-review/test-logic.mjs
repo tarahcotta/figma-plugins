@@ -1,4 +1,4 @@
-// Unit tests for src/logic.ts. Run: node plugins/figma/heuristic-review/test-logic.mjs
+// Unit tests for src/logic.ts. Run: node heuristic-review/test-logic.mjs
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';

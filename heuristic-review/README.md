@@ -26,7 +26,7 @@ Each evaluator's findings are stored separately in the file, so people working a
 
 ## Develop
 ```
-cd plugins/figma/heuristic-review
+cd heuristic-review
 npm i --no-save esbuild@0.24 typescript@5 @figma/plugin-typings
 npx tsc -p tsconfig.json   # typecheck
 node build.mjs             # writes code.js

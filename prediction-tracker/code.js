@@ -129,7 +129,7 @@
     subtle: "#E1E1E5"
   };
   var FONT = "Inter";
-  var DOCS = "https://github.com/tarahcotta/state-complete/tree/main/plugins/figma/prediction-tracker";
+  var DOCS = "https://github.com/tarahcotta/figma-plugins/tree/main/prediction-tracker";
   var MEASURES = ["pass", "passAny", "help", "fail"];
   var RESULTS = ["pass", "help", "fail", "noshow"];
   var RESULT_TONE = {

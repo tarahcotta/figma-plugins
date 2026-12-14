@@ -46,7 +46,7 @@ These were checked against Figma's Plugin API (typings 1.143, Motion is in beta)
 
 ## Develop
 ```
-cd plugins/figma/loop-doctor
+cd loop-doctor
 npm i --no-save esbuild@0.24 typescript@5 @figma/plugin-typings
 npx tsc -p tsconfig.json   # typecheck
 node build.mjs             # writes code.js
@@ -60,17 +60,7 @@ Edit `src/` and `ui.html`, never `code.js`.
 
 Try it: Figma desktop app → open a Design file → **Plugins → Development → Import plugin from manifest…** → choose `manifest.json`.
 
-To add it to the repo's CI, add a step like the Heuristic Review one to `.github/workflows/check.yml`:
-```yaml
-      - name: Loop Doctor plugin (typecheck, logic tests, code.js up to date)
-        working-directory: plugins/figma/loop-doctor
-        run: |
-          npm i --no-save --no-audit --no-fund esbuild@0.24 typescript@5 @figma/plugin-typings
-          npx tsc -p tsconfig.json
-          node test-logic.mjs
-          node build.mjs
-          git diff --exit-code code.js || (echo "::error::Run 'node plugins/figma/loop-doctor/build.mjs' and commit code.js." && exit 1)
-```
+CI typechecks it, runs the logic tests and checks `code.js` is built (`.github/workflows/check.yml`).
 
 ## Publish
 1. Test it in the desktop app on a few real loops, including one with a fix you then undo.

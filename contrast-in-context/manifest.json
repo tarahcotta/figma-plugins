@@ -1,0 +1,12 @@
+{
+  "name": "Contrast in Context",
+  "id": "contrast-in-context-dev",
+  "api": "1.0.0",
+  "widgetApi": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "containsWidget": true,
+  "editorType": ["figjam", "figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": { "allowedDomains": ["none"] }
+}

@@ -1,0 +1,200 @@
+<!-- Hidden iframe. The widget sandbox can't decode PNGs, so pixel work happens here.
+     It receives exported layer images, composites the backdrop behind each text,
+     masks out the glyphs, and returns WCAG 2.x contrast results. Nothing is shown. -->
+<script id="core">
+// ---- WCAG 2.x math (single source of truth; tests load this block) ----
+const AA_NORMAL = 4.5, AA_LARGE = 3, AAA_NORMAL = 7, AAA_LARGE = 4.5;
+// Colors covering less than this share of the sampled background are treated as specks
+// (anti-aliasing from a neighbour, a stray pixel) and don't decide the verdict.
+const SPECK_SHARE = 0.005;
+
+function channel(c) { // c in 0..1
+  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+}
+function luminance(rgb) { // rgb in 0..1
+  return 0.2126 * channel(rgb.r) + 0.7152 * channel(rgb.g) + 0.0722 * channel(rgb.b);
+}
+function ratio(a, b) {
+  const la = luminance(a), lb = luminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+// Paint a (with alpha a.a) over an opaque color b.
+function over(a, b) {
+  const al = a.a == null ? 1 : a.a;
+  return { r: a.r * al + b.r * (1 - al), g: a.g * al + b.g * (1 - al), b: a.b * al + b.b * (1 - al) };
+}
+// WCAG "large": at least 18pt (24px), or 14pt (18.66px) and bold (700+).
+function isLarge(size, weight) {
+  return size >= 24 || (size >= 18.66 && weight >= 700);
+}
+function thresholds(large) {
+  return large ? { aa: AA_LARGE, aaa: AAA_LARGE } : { aa: AA_NORMAL, aaa: AAA_NORMAL };
+}
+// Truncate (not round) to 2 decimals so 4.499 never displays as a passing 4.50.
+function floor2(x) { return Math.floor(x * 100) / 100; }
+function hex(c) {
+  const h = (v) => Math.round(v * 255).toString(16).padStart(2, '0');
+  return '#' + h(c.r) + h(c.g) + h(c.b);
+}
+
+/**
+ * Evaluate text segments against a histogram of background colors.
+ * segments: [{ color:{r,g,b,a}, size, weight }]
+ * bg: Map<key, { color:{r,g,b}, count }>
+ * Returns the row summary used by the widget.
+ */
+function evaluate(segments, bg, target) {
+  const entries = [...bg.values()];
+  const total = entries.reduce((s, e) => s + e.count, 0);
+  let worst = null;      // decides the verdict (specks ignored)
+  let absoluteMin = Infinity;
+  let best = 0;
+  let failCount = 0;     // background pixels where at least one segment fails the target
+  for (const e of entries) {
+    let pixelFails = false;
+    for (const seg of segments) {
+      const fg = over(seg.color, e.color);
+      const r = ratio(fg, e.color);
+      const need = thresholds(isLarge(seg.size, seg.weight))[target];
+      if (r < need) pixelFails = true;
+      if (r < absoluteMin) absoluteMin = r;
+      if (r > best) best = r;
+      const isSpeck = total > 0 && e.count / total < SPECK_SHARE;
+      // Compare by margin (ratio ÷ requirement), not raw ratio: 3.2:1 on large
+      // text passes while 4.2:1 on small text fails.
+      if (!isSpeck && (worst === null || r / need < worst.ratio / worst.need)) {
+        worst = { ratio: r, need, fg, bg: e.color, size: seg.size, weight: seg.weight };
+      }
+    }
+    if (pixelFails) failCount += e.count;
+  }
+  if (!worst) return null;
+  return {
+    worst: floor2(worst.ratio),
+    absoluteMin: floor2(absoluteMin),
+    best: floor2(best),
+    need: worst.need,
+    large: isLarge(worst.size, worst.weight),
+    pass: worst.ratio >= worst.need,
+    failShare: total ? failCount / total : 0,
+    colors: entries.length,
+    samples: total,
+    fgHex: hex(worst.fg),
+    bgHex: hex(worst.bg),
+    method: entries.length === 1 ? 'solid' : 'sampled',
+  };
+}
+
+// Build a color histogram from RGBA pixels, skipping masked pixels.
+// mask: Uint8Array (1 = glyph or glyph edge, skip) or null.
+function histogram(rgba, mask, pageBg) {
+  const map = new Map();
+  for (let i = 0, p = 0; i < rgba.length; i += 4, p++) {
+    if (mask && mask[p]) continue;
+    let r = rgba[i], g = rgba[i + 1], b = rgba[i + 2];
+    const a = rgba[i + 3] / 255;
+    if (a < 1) { // shouldn't happen after compositing on the page bg, but stay safe
+      r = r * a + pageBg.r * 255 * (1 - a); g = g * a + pageBg.g * 255 * (1 - a); b = b * a + pageBg.b * 255 * (1 - a);
+      r = Math.round(r); g = Math.round(g); b = Math.round(b);
+    }
+    const key = (r << 16) | (g << 8) | b;
+    const e = map.get(key);
+    if (e) e.count++; else map.set(key, { color: { r: r / 255, g: g / 255, b: b / 255 }, count: 1 });
+  }
+  return map;
+}
+
+// Mark glyph pixels plus a 1px ring around them, so anti-aliased edges
+// (a mix of text and background) are never read as background.
+function dilatedMask(alpha, w, h) {
+  const m = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (alpha[y * w + x] === 0) continue;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const nx = x + dx, ny = y + dy;
+      if (nx >= 0 && ny >= 0 && nx < w && ny < h) m[ny * w + nx] = 1;
+    }
+  }
+  return m;
+}
+</script>
+<script>
+// Minimum sampled background pixels before we trust a result.
+const MIN_SAMPLES = 20;
+
+async function decode(bytes) {
+  return createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+}
+
+async function analyzeJob(job, images, pageBg) {
+  if (job.unmeasurable) return { id: job.id, status: 'unmeasurable', reason: job.unmeasurable };
+  let bg;
+  if (job.solidBg) {
+    bg = new Map([[0, { color: job.solidBg, count: 1 }]]);
+  } else {
+    const s = job.scale;
+    const W = Math.max(1, Math.round(job.box.width * s));
+    const H = Math.max(1, Math.round(job.box.height * s));
+    if (H < 6) return { id: job.id, status: 'unmeasurable', reason: 'The layer behind this text is too large to sample sharply. Check it in Figma Design or crop the background.' };
+    const cv = new OffscreenCanvas(W, H);
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = hex(pageBg);
+    ctx.fillRect(0, 0, W, H);
+    for (const layer of job.layers) {
+      if (layer.solid) { // a section's fill
+        const c = layer.solid;
+        ctx.fillStyle = 'rgba(' + [c.r * 255, c.g * 255, c.b * 255, c.a].join(',') + ')';
+        ctx.fillRect(0, 0, W, H);
+        continue;
+      }
+      const bmp = images[layer.key];
+      if (!bmp) return { id: job.id, status: 'unmeasurable', reason: 'Figma couldn’t render one of the layers behind this text.' };
+      const ls = layer.scale;
+      // Crop the part of this layer that sits under the text box.
+      ctx.drawImage(bmp,
+        (job.box.x - layer.box.x) * ls, (job.box.y - layer.box.y) * ls, job.box.width * ls, job.box.height * ls,
+        0, 0, W, H);
+    }
+    const px = ctx.getImageData(0, 0, W, H).data;
+    let mask = null;
+    if (job.maskKey && images[job.maskKey]) {
+      const mc = new OffscreenCanvas(W, H);
+      const mctx = mc.getContext('2d');
+      mctx.drawImage(images[job.maskKey], 0, 0, W, H);
+      const md = mctx.getImageData(0, 0, W, H).data;
+      const alpha = new Uint8Array(W * H);
+      for (let i = 0, p = 0; i < md.length; i += 4, p++) alpha[p] = md[i + 3];
+      mask = dilatedMask(alpha, W, H);
+    }
+    bg = histogram(px, mask, pageBg);
+    let n = 0; for (const e of bg.values()) n += e.count;
+    if (n < MIN_SAMPLES) return { id: job.id, status: 'unmeasurable', reason: 'The text covers its whole box, so there is no background left to sample.' };
+  }
+  const res = evaluate(job.segments, bg, job.target);
+  if (!res) return { id: job.id, status: 'unmeasurable', reason: 'No readable background found.' };
+  return Object.assign({ id: job.id, status: res.pass ? 'pass' : 'fail' }, res);
+}
+
+// Any failure here is sent back, so the widget stops waiting instead of hanging.
+const fail = (m) => parent.postMessage({ pluginMessage: { type: 'error', message: String(m) } }, '*');
+window.onerror = (m) => fail(m);
+window.onunhandledrejection = (e) => fail(e.reason && e.reason.message || e.reason);
+onmessage = async (event) => {
+  const msg = event.data.pluginMessage;
+  if (!msg || msg.type !== 'analyze') return;
+  try { await analyzeAll(msg); } catch (e) { fail(e && e.message || e); }
+};
+async function analyzeAll(msg) {
+  const images = {};
+  for (const key of Object.keys(msg.images)) {
+    try { images[key] = await decode(msg.images[key]); } catch (e) { /* job reports missing layer */ }
+  }
+  const results = [];
+  for (const job of msg.jobs) {
+    try { results.push(await analyzeJob(job, images, msg.pageBg)); }
+    catch (e) { results.push({ id: job.id, status: 'unmeasurable', reason: 'Sampling failed: ' + (e && e.message || e) }); }
+  }
+  const checkedAt = new Date().toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  parent.postMessage({ pluginMessage: { type: 'results', results, checkedAt } }, '*');
+}
+</script>

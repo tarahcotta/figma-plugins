@@ -1,4 +1,4 @@
-// Builds code.js from src. Run: node plugins/figma/heuristic-review/build.mjs
+// Builds code.js from src. Run: node heuristic-review/build.mjs
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';

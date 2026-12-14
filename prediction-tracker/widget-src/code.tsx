@@ -17,7 +17,7 @@ const C = {
   warning: '#92400E', warningSubtle: '#FEF3C7', border: '#71717A', subtle: '#E1E1E5',
 }
 const FONT = 'Inter'
-const DOCS = 'https://github.com/tarahcotta/state-complete/tree/main/plugins/figma/prediction-tracker'
+const DOCS = 'https://github.com/tarahcotta/figma-plugins/tree/main/prediction-tracker'
 const MEASURES: Measure[] = ['pass', 'passAny', 'help', 'fail']
 const RESULTS: Result[] = ['pass', 'help', 'fail', 'noshow']
 const RESULT_TONE: Record<Result, [string, string]> = {

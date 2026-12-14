@@ -1,4 +1,4 @@
-// Unit tests for src/logic.ts. Run: node plugins/figma/loop-doctor/test-logic.mjs
+// Unit tests for src/logic.ts. Run: node loop-doctor/test-logic.mjs
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';

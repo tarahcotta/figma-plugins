@@ -1,4 +1,4 @@
-// Unit tests for widget-src/logic.ts. Run: node plugins/figma/prediction-tracker/test-logic.mjs
+// Unit tests for widget-src/logic.ts. Run: node prediction-tracker/test-logic.mjs
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';

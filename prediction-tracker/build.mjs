@@ -1,4 +1,4 @@
-// Builds code.js from widget-src. Run: node plugins/figma/prediction-tracker/build.mjs
+// Builds code.js from widget-src. Run: node prediction-tracker/build.mjs
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';

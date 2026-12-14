@@ -1,0 +1,53 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # TypeScript plugins: typecheck, run the logic tests, and check the committed code.js matches src.
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - plugin: heuristic-review
+            typings: "@figma/plugin-typings"
+          - plugin: prediction-tracker
+            typings: "@figma/widget-typings @figma/plugin-typings"
+          - plugin: loop-doctor
+            typings: "@figma/plugin-typings"
+    name: ${{ matrix.plugin }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Typecheck, logic tests, code.js up to date
+        working-directory: ${{ matrix.plugin }}
+        run: |
+          npm i --no-save --no-audit --no-fund esbuild@0.24 typescript@5 ${{ matrix.typings }}
+          npx tsc -p tsconfig.json
+          node test-logic.mjs
+          node build.mjs
+          git diff --exit-code code.js || (echo "::error::Run 'node ${{ matrix.plugin }}/build.mjs' and commit code.js." && exit 1)
+
+  # Plain JavaScript plugins: syntax check, plus Contrast in Context's own tests.
+  plain-js:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: JavaScript syntax
+        run: |
+          node --check annotation-placer/code.js
+          node --check contrast-in-context/code.js
+      - name: Contrast in Context tests
+        run: node contrast-in-context/test/run.js
