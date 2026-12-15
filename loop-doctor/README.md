@@ -63,9 +63,8 @@ Try it: Figma desktop app → open a Design file → **Plugins → Development �
 CI typechecks it, runs the logic tests and checks `code.js` is built (`.github/workflows/check.yml`).
 
 ## Publish
-1. Test it in the desktop app on a few real loops, including one with a fix you then undo.
-2. Prepare the listing: an icon, a cover image, a tagline (for example *"Find and fix what breaks a Motion loop before you export"*) and a description. The table above works as the description.
-3. Figma desktop app → **Plugins → Manage plugins** → Loop Doctor → **Publish**. Figma reviews plugins before they appear on Community.
-4. Figma gives the plugin a permanent ID the first time. Put it in `manifest.json` in place of `loop-doctor-dev` and commit it. Keep it: changing it publishes a new plugin instead of updating this one.
+Submitted to Figma Community on 2026-12-15 as [Loop Doctor](https://www.figma.com/community/plugin/1714778386778101781/loop-doctor), plugin id `1714778386778101781`, waiting for Figma's review. Keep this id in `manifest.json`: a different id publishes a new plugin instead of updating this one.
+
+To publish an update: Figma desktop app → **Plugins → Manage plugins** → Loop Doctor → **Publish new version**.
 
 No network access. The plugin stores only two things in the file: findings you've ignored, and symmetry or tile sizes you've confirmed, both as shared plugin data on the layer (namespace `loopdoctor`).
