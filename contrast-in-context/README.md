@@ -1,8 +1,8 @@
-# Contrast in Context (FigJam + Figma widget) · prototype
+# Contrast in Context (FigJam + Figma widget)
 
 Drop the widget on a board next to some text and press **Check nearby text**. It finds every text layer, sticky and shape-with-text within a set distance and reports WCAG 2.x contrast for each one. That includes text on gradients and photos, where it samples the real pixels behind the letters. Results stay on the canvas for the whole team to see, and they show when they were checked.
 
-**Status:** prototype. The contrast math, the sampling logic and every widget state pass the tests (`node test/run.js`, 15 tests). It hasn't been run inside Figma yet, so export and section handling still need a real board.
+**Status:** [submitted to Community](https://www.figma.com/community/widget/1714780914706457626/contrast-in-context), in review. The contrast math, the sampling logic and every widget state pass the tests (`node test/run.js`, 15 tests). It hasn't been run inside Figma yet, so export and section handling still need a real board.
 
 ## What it does
 
@@ -33,11 +33,11 @@ Tests: `node test/run.js` (Node 18+, no dependencies).
 
 ## Publish to Community
 
-1. Run it on a real board first (see Status).
-2. In the Figma desktop app: **Widgets → Development → Contrast in Context → Publish**.
-3. Replace `"id"` in `manifest.json` with the ID Figma assigns.
-4. Add a cover (1920×960) and screenshots. Show text on a photo with a failing row, because that's the differentiator.
-5. Submit for review. Widgets go through the same review as plugins.
+Submitted to Figma Community on 2026-12-15 as [Contrast in Context](https://www.figma.com/community/widget/1714780914706457626/contrast-in-context), widget id `1714780914706457626`, waiting for Figma's review. Keep this id in `manifest.json`: a different id publishes a new widget instead of updating this one.
+
+Still open: **CC-2**. After you switch the toolbar to AAA or change the distance, the header shows the new setting but the rows keep their old results until you re-check. The fix is to store the level and distance with each result and show "Settings changed: re-check" when they no longer match.
+
+To publish an update: Figma desktop app → **Widgets → Development → Contrast in Context → Publish new version**.
 
 ## Design trade-offs
 
