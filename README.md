@@ -7,7 +7,7 @@ Plugins and widgets for UX research, accessibility and motion work in Figma and 
 | [Heuristic Review](heuristic-review) | Pin heuristic evaluation findings on the layers they're about, see which heuristics and screens have no findings yet, and export to the Heuristic Evaluation Board. Solo or team, with independent ratings until everyone is done. | [On Figma Community](https://www.figma.com/community/plugin/1714168513526785252) |
 | [Prediction Tracker](prediction-tracker) | Widget for FigJam and Figma Design. Lock a usability test prediction before session 1, record each participant's result, and see whether it was met. | In review for Figma Community |
 | [A11y Annotation Placer](annotation-placer) | Places accessibility annotations on a design: focus order, name/role/state, headings, landmarks, alt text, live regions and motion, each with an optional spec card. | Run from manifest |
-| [Loop Doctor](loop-doctor) | Finds what breaks a Figma Motion loop before export, and fixes most of it in one click. | Run from manifest, not yet published |
+| [Loop Doctor](loop-doctor) | Finds what breaks a Figma Motion loop before export, and fixes most of it in one click. | [Submitted to Community](https://www.figma.com/community/plugin/1714778386778101781/loop-doctor), in review |
 | [Contrast in Context](contrast-in-context) | Widget that checks WCAG contrast for all text near it, including text on gradients and photos, and keeps the results on the canvas. | Paused prototype, not yet run in Figma |
 
 State Coverage Checker and Token Sync live in [state-complete](https://github.com/tarahcotta/state-complete/tree/main/plugins/figma), because they read that design system's conventions and tokens.
